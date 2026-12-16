@@ -115,6 +115,9 @@ struct Opts {
     music: bool,
     /// playlist : seulement les N premiers éléments (mix YouTube, quasi infini)
     limit: Option<u32>,
+    /// mix YouTube : les ids exacts des N premiers titres lus à l'analyse, dans l'ordre (le mix relu au
+    /// téléchargement pourrait différer : YouTube le régénère à chaque visite)
+    ids: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -458,30 +461,86 @@ pub fn probe(url: &str) -> Result<Value, String> {
     maybe_update();
     let t0 = Instant::now();
     let mix = youtube_mix(url);
-    let mut c = base_cmd()?;
-    c.args(["-J", "--flat-playlist", "--no-playlist", "--no-warnings", "--socket-timeout", "15"]);
-    if mix.is_some() {
-        // lien vers le mix seul : il est quasi infini, on n'en lit que le début
-        c.args(["--playlist-end", "100"]);
-    }
-    let out = c.arg(url).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr).to_string();
-        crate::log(&format!("téléchargeur : analyse impossible ({}) : {}", host_of(url), first_error(&err)));
-        return Err(friendly(&err));
-    }
-    let v: Value = serde_json::from_slice(&out.stdout).map_err(|_| "Réponse illisible de yt-dlp".to_string())?;
+    // Mix YouTube : sa liste est lue en même temps que le titre, DEPUIS SON DÉBUT. On ne garde pas la vidéo en
+    // cours comme point de départ : « watch?v=<4e titre>&list=RD… » fait générer à YouTube un AUTRE mix qui part
+    // de ce titre (d'où des titres sautés). Un mix « RD » + id a pour graine sa 1re vidéo : on repart d'elle.
+    let mix_job = mix.as_ref().map(|(vid, list)| {
+        let mix_url = match (mix_seed(list), vid) {
+            (Some(seed), _) => format!("https://www.youtube.com/watch?v={seed}&list={list}"),
+            (None, Some(v)) => format!("https://www.youtube.com/watch?v={v}&list={list}"),
+            (None, None) => format!("https://www.youtube.com/playlist?list={list}"),
+        };
+        let u = mix_url.clone();
+        (mix_url, std::thread::spawn(move || mix_listing(&u)))
+    });
+    // vidéo ouverte depuis une playlist : la playlist est lue en même temps, pour proposer « ce titre » ou « toute la playlist »
+    let pl_job = youtube_playlist(url).map(|(_, list)| {
+        let pl_url = format!("https://www.youtube.com/playlist?list={list}");
+        let u = pl_url.clone();
+        (pl_url, std::thread::spawn(move || playlist_listing(&u)))
+    });
+    let main_v: Result<Value, String> = match (&mix, mix_job.as_ref()) {
+        // lien vers le mix seul (pas de vidéo) : la liste du mix sert aussi d'analyse
+        (Some((None, _)), Some(_)) => Err(String::new()),
+        _ => {
+            let mut c = base_cmd()?;
+            c.args(["-J", "--flat-playlist", "--no-playlist", "--no-warnings", "--socket-timeout", "15"]);
+            let out = c.arg(url).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+            if !out.status.success() {
+                let err = String::from_utf8_lossy(&out.stderr).to_string();
+                crate::log(&format!("téléchargeur : analyse impossible ({}) : {}", host_of(url), first_error(&err)));
+                return Err(friendly(&err));
+            }
+            Ok(serde_json::from_slice(&out.stdout).map_err(|_| "Réponse illisible de yt-dlp".to_string())?)
+        }
+    };
+    let listing = mix_job.map(|(u, h)| (u, h.join().unwrap_or_else(|_| Err("analyse du mix interrompue".into()))));
+    let v = match main_v {
+        Ok(v) => v,
+        // mix seul : sa liste, ou son erreur
+        Err(_) => match listing.as_ref().map(|(_, l)| l) {
+            Some(Ok(l)) => l.clone(),
+            Some(Err(e)) => {
+                crate::log(&format!("téléchargeur : analyse impossible ({}) : {}", host_of(url), first_error(e)));
+                return Err(friendly(e));
+            }
+            None => return Err("Lien non reconnu".into()),
+        },
+    };
     let mut r = summarize(&v, url);
-    if let Some((vid, list)) = mix {
+    if let (Some((vid, _)), Some((mix_url, l))) = (mix, listing) {
         // mix YouTube (playlist générée par YouTube) : on peut prendre ce titre seul ou les N premiers du mix
         let playlist = !r["playlist"].is_null();
-        let vid = vid.or_else(|| (!playlist).then(|| r["id"].as_str().unwrap_or("").to_string())).filter(|x| !x.is_empty());
-        let mix_url = match &vid {
-            Some(v) => format!("https://www.youtube.com/watch?v={v}&list={list}"),
-            None => format!("https://www.youtube.com/playlist?list={list}"),
-        };
-        let title = if playlist { r["title"].as_str().unwrap_or("Mix").to_string() } else { format!("Mix - {}", r["title"].as_str().unwrap_or("")) };
-        r["mix"] = json!({ "url": mix_url, "title": title });
+        let l = l.map_err(|e| crate::log(&format!("téléchargeur : liste du mix illisible : {}", first_error(&e)))).ok();
+        // la liste ordonnée (id + titre) : ce sont exactement ces titres qui seront téléchargés
+        let entries: Vec<Value> = l.as_ref().and_then(|l| l["entries"].as_array()).map(|a| {
+            a.iter().filter_map(|e| {
+                let id = e["id"].as_str().filter(|i| i.len() == 11 && i.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))?;
+                Some(json!({ "id": id, "title": e["title"].as_str().unwrap_or("") }))
+            }).collect()
+        }).unwrap_or_default();
+        let title = l.as_ref().map(|l| s(l, "title")).filter(|t| !t.is_empty()).unwrap_or_else(|| {
+            if playlist { r["title"].as_str().unwrap_or("Mix").to_string() } else { format!("Mix - {}", r["title"].as_str().unwrap_or("")) }
+        });
+        let cur = vid.or_else(|| (!playlist).then(|| r["id"].as_str().unwrap_or("").to_string())).filter(|x| !x.is_empty());
+        if playlist && !entries.is_empty() {
+            r["playlist"] = json!(entries.len());
+        }
+        // cookies : la liste lue est celle du compte YouTube (sinon une liste anonyme, un peu différente du navigateur)
+        r["mix"] = json!({ "url": mix_url, "title": title, "entries": entries, "cur": cur, "cookies": cookies_browser().is_some() });
+    }
+    if let Some((pl_url, h)) = pl_job {
+        match h.join().unwrap_or_else(|_| Err("analyse de la playlist interrompue".into())) {
+            Ok(l) => {
+                // vidéos supprimées ou privées : listées sans titre, yt-dlp les saute au téléchargement
+                let n = l["entries"].as_array().map(|a| a.iter().filter(|e| !s(e, "title").is_empty()).count()).unwrap_or(0);
+                if n > 1 {
+                    let author = [s(&l, "uploader"), s(&l, "channel")].into_iter().find(|x| !x.is_empty()).unwrap_or_default();
+                    r["list"] = json!({ "url": pl_url, "title": s(&l, "title"), "count": n, "author": author });
+                }
+            }
+            Err(e) => crate::log(&format!("téléchargeur : playlist illisible : {}", first_error(&e))),
+        }
     }
     crate::log(&format!("téléchargeur : analyse {} en {} ms{}", host_of(url), t0.elapsed().as_millis(), if r["mix"].is_null() { "" } else { " (mix)" }));
     Ok(r)
@@ -490,14 +549,7 @@ pub fn probe(url: &str) -> Result<Value, String> {
 /// Liste « déjà téléchargés » pour yt-dlp (--download-archive) : les vidéos YouTube dont le MP3 est déjà
 /// dans Ma musique (reconnues au « [id] » à la fin du nom de fichier). Fichier temporaire, propre à ce téléchargement.
 fn known_archive(job: u32) -> Option<PathBuf> {
-    let re = regex::Regex::new(r"\[([A-Za-z0-9_-]{11})\]\.[A-Za-z0-9]+$").unwrap();
-    let mut ids: Vec<String> = [music_dir(), spotify_dir()]
-        .iter()
-        .flat_map(|d| audio_files(d))
-        .filter_map(|p| p.file_name().and_then(|n| re.captures(&n.to_string_lossy()).map(|c| c[1].to_string())))
-        .collect();
-    ids.sort();
-    ids.dedup();
+    let ids = known_ids();
     if ids.is_empty() {
         return None;
     }
@@ -507,19 +559,93 @@ fn known_archive(job: u32) -> Option<PathBuf> {
     Some(path)
 }
 
+/// Ids YouTube des MP3 déjà dans Ma musique (le « [id] » à la fin du nom de fichier), triés.
+fn known_ids() -> Vec<String> {
+    let re = regex::Regex::new(r"\[([A-Za-z0-9_-]{11})\]\.[A-Za-z0-9]+$").unwrap();
+    let mut ids: Vec<String> = [music_dir(), spotify_dir()]
+        .iter()
+        .flat_map(|d| audio_files(d))
+        .filter_map(|p| p.file_name().and_then(|n| re.captures(&n.to_string_lossy()).map(|c| c[1].to_string())))
+        .collect();
+    ids.sort();
+    ids.dedup();
+    ids
+}
+
 /// Mix YouTube (liste « RD… » créée par YouTube) : renvoie (id de la vidéo si présent, id du mix).
 fn youtube_mix(url: &str) -> Option<(Option<String>, String)> {
+    youtube_list(url).filter(|(_, l)| l.starts_with("RD"))
+}
+
+/// Vidéo ouverte depuis une vraie playlist (« watch?v=…&list=PL… ») : (id de la vidéo, id de la playlist).
+/// Sans vidéo (lien « playlist?list=… »), l'analyse normale voit déjà la playlist entière.
+fn youtube_playlist(url: &str) -> Option<(String, String)> {
+    match youtube_list(url) {
+        Some((Some(v), l)) if !l.starts_with("RD") => Some((v, l)),
+        _ => None,
+    }
+}
+
+/// Paramètre « list= » d'un lien YouTube : (id de la vidéo si présent, id de la liste).
+fn youtube_list(url: &str) -> Option<(Option<String>, String)> {
     let host = host_of(url).to_lowercase();
     if !(host.ends_with("youtube.com") || host.ends_with("youtu.be")) {
         return None;
     }
     let query = url.split_once('?')?.1.split('#').next().unwrap_or("");
     let param = |k: &str| query.split('&').find_map(|p| p.split_once('=').filter(|(a, _)| *a == k).map(|(_, b)| b.to_string()));
-    let list = param("list").filter(|l| l.starts_with("RD") && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))?;
+    let list = param("list").filter(|l| l.len() >= 2 && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))?;
     // youtu.be/ID?list=RD… : l'id est dans le chemin
     let vid = param("v").or_else(|| host.ends_with("youtu.be").then(|| url.split("://").nth(1).unwrap_or("").split(['/', '?']).nth(1).unwrap_or("").to_string()));
     let vid = vid.filter(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
     Some((vid, list))
+}
+
+/// Vidéo de départ d'un mix : « RD » + id (mix d'un titre) ou « RDAMVM » + id (radio YouTube Music).
+/// Les autres (« Ma playlist mix » RDMM…, albums RDCLAK…) n'en ont pas.
+fn mix_seed(list: &str) -> Option<String> {
+    // (les autres sortes ont une autre longueur : RDMM + id = 15, RDCM + chaîne = 28…)
+    match list.len() {
+        13 => Some(list[2..].to_string()),
+        17 if list.starts_with("RDAMVM") => Some(list[6..].to_string()),
+        _ => None,
+    }
+}
+
+/// Les titres d'un mix, dans l'ordre, depuis son début (le mix est quasi infini : on n'en lit que les 100 premiers).
+fn mix_listing(mix_url: &str) -> Result<Value, String> {
+    let mut c = base_cmd()?;
+    c.args(["-J", "--flat-playlist", "--yes-playlist", "--playlist-end", "100", "--no-warnings", "--socket-timeout", "15"]);
+    let out = c.arg(mix_url).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).to_string());
+    }
+    serde_json::from_slice(&out.stdout).map_err(|_| "Réponse illisible de yt-dlp".to_string())
+}
+
+/// Les titres d'une playlist (sans les analyser un par un : 1 à 3 s pour quelques centaines).
+fn playlist_listing(pl_url: &str) -> Result<Value, String> {
+    let mut c = base_cmd()?;
+    c.args(["-J", "--flat-playlist", "--yes-playlist", "--playlist-end", "1000", "--no-warnings", "--socket-timeout", "15"]);
+    let out = c.arg(pl_url).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).to_string());
+    }
+    serde_json::from_slice(&out.stdout).map_err(|_| "Réponse illisible de yt-dlp".to_string())
+}
+
+/// Nom de dossier Windows valide (mêmes remplacements que yt-dlp : caractères interdits → équivalents pleine largeur).
+fn safe_dir_name(name: &str) -> String {
+    let mut s: String = name.chars().filter(|c| !c.is_control()).map(|c| match c {
+        '<' => '＜', '>' => '＞', ':' => '：', '"' => '＂', '/' => '⧸', '\\' => '⧹', '|' => '｜', '?' => '？', '*' => '＊', '%' => '％',
+        c => c,
+    }).collect();
+    // 80 octets au plus, comme %(playlist_title).80B
+    while s.len() > 80 {
+        s.pop();
+    }
+    let s = s.trim().trim_end_matches('.').trim().to_string();
+    if s.is_empty() { "Mix".into() } else { s }
 }
 
 fn host_of(url: &str) -> String {
@@ -786,8 +912,17 @@ pub fn start(app: &AppHandle, url: String, kind: String, format: Option<u32>, st
         },
     };
     let label = if start.is_some() || end.is_some() { format!("{label} · extrait") } else { label };
-    let label = match info["limit"].as_u64() {
-        Some(n) if playlist => format!("{label} · {n} titres du mix"),
+    let limit = if playlist { info["limit"].as_u64().map(|n| n.clamp(1, 500) as u32) } else { None };
+    // mix : les N premiers titres de la liste montrée à l'analyse, exactement ceux-là
+    let ids: Vec<String> = match limit {
+        Some(n) => info["mix"]["entries"].as_array().map(|a| {
+            a.iter().filter_map(|e| e["id"].as_str().map(str::to_string)).take(n as usize).collect()
+        }).unwrap_or_default(),
+        None => vec![],
+    };
+    let label = match limit {
+        Some(_) if !ids.is_empty() => format!("{label} · {} titres du mix", ids.len()),
+        Some(n) => format!("{label} · {n} titres du mix"),
         _ => label,
     };
     let mut st = ST.lock();
@@ -803,7 +938,7 @@ pub fn start(app: &AppHandle, url: String, kind: String, format: Option<u32>, st
         label,
         status: "queued".into(),
         live,
-        item: if playlist { info["playlist"].as_u64().map(|n| (0, n as u32)) } else if tracks.len() > 1 { Some((0, tracks.len() as u32)) } else { None },
+        item: if !ids.is_empty() { Some((0, ids.len() as u32)) } else if playlist { info["playlist"].as_u64().map(|n| (0, n as u32)) } else if tracks.len() > 1 { Some((0, tracks.len() as u32)) } else { None },
         music: music.clone(),
         opts: Opts {
             format,
@@ -816,7 +951,8 @@ pub fn start(app: &AppHandle, url: String, kind: String, format: Option<u32>, st
             sub_auto: subs.and_then(|s| s["auto"].as_bool()).unwrap_or(false),
             expect,
             vid: info["id"].as_str().unwrap_or("").to_string(),
-            limit: if playlist { info["limit"].as_u64().map(|n| n.clamp(1, 500) as u32) } else { None },
+            limit,
+            ids,
         },
         ..Default::default()
     });
@@ -920,14 +1056,41 @@ fn run(job: Job) -> Result<(), String> {
     let out = out_dir();
     std::fs::create_dir_all(&out).map_err(|e| format!("Dossier {} : {e}", out.display()))?;
     let o = &job.opts;
+    // mix aux titres fixés à l'analyse : on télécharge ces vidéos-là une par une (pas le mix relu, qui changerait)
+    let fixed = o.playlist && !o.ids.is_empty();
+    // titres du mix déjà dans Ma musique : sautés, mais ils gardent leur place (pas remplacés par les suivants)
+    let known = if fixed && job.kind == "audio" { known_ids() } else { vec![] };
+    let todo: Vec<(usize, &String)> = o.ids.iter().enumerate().filter(|(_, i)| known.binary_search(i).is_err()).collect();
+    let pre_skipped = (o.ids.len() - todo.len()) as u32;
+    if fixed && todo.is_empty() {
+        return Err(if pre_skipped == 1 { "Ce titre est déjà dans Ma musique".to_string() } else { format!("Les {pre_skipped} titres sont déjà dans Ma musique") });
+    }
     let mut c = base_cmd()?;
-    c.arg("-P").arg(&out);
-    let tpl = if o.playlist { "%(playlist_title).80B/%(playlist_index)03d - %(title).120B [%(id)s].%(ext)s" } else { "%(title).150B [%(id)s].%(ext)s" };
+    if fixed {
+        // le dossier du mix, comme %(playlist_title) le faisait
+        c.arg("-P").arg(out.join(safe_dir_name(&job.title)));
+    } else {
+        c.arg("-P").arg(&out);
+    }
+    let tpl = if fixed {
+        // numéro = place dans la liste du mix (mix_n, posé plus bas)
+        "%(mix_n)s - %(title).120B [%(id)s].%(ext)s"
+    } else if o.playlist {
+        "%(playlist_title).80B/%(playlist_index)03d - %(title).120B [%(id)s].%(ext)s"
+    } else {
+        "%(title).150B [%(id)s].%(ext)s"
+    };
     c.args(["-o", tpl, "--newline", "--progress", "--no-mtime", "--socket-timeout", "20", "--retries", "5", "--fragment-retries", "10"]);
-    c.args(["--progress-template", "download:@@P %(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(info.playlist_index)s|%(info.n_entries)s"]);
+    c.args(["--progress-template", "download:@@P %(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(info.playlist_index)s|%(info.n_entries)s|%(info.id)s"]);
     c.args(["--print", "after_move:@@F %(filepath)s"]);
-    c.arg(if o.playlist { "--yes-playlist" } else { "--no-playlist" });
-    if let Some(n) = o.limit {
+    c.arg(if o.playlist && !fixed { "--yes-playlist" } else { "--no-playlist" });
+    if fixed {
+        // mix_n = id, puis chaque id remplacé par sa place (« 004 ») : yt-dlp n'a pas d'index pour des liens séparés
+        c.args(["--parse-metadata", "id:(?P<mix_n>.+)"]);
+        for (i, id) in &todo {
+            c.args(["--replace-in-metadata", "mix_n", &format!("^{id}$"), &format!("{:03}", i + 1)]);
+        }
+    } else if let Some(n) = o.limit {
         c.args(["--playlist-end", &n.to_string()]);
     }
     match job.kind.as_str() {
@@ -960,11 +1123,17 @@ fn run(job: Job) -> Result<(), String> {
         c.args(["--no-part", "--hls-use-mpegts"]);
     }
     // MP3 d'une playlist / d'un mix : les titres déjà dans Ma musique ne sont pas retéléchargés
-    let archive = if o.playlist && job.kind == "audio" { known_archive(job.id) } else { None };
+    // (mix aux titres fixés : déjà retirés de la liste ci-dessus)
+    let archive = if o.playlist && !fixed && job.kind == "audio" { known_archive(job.id) } else { None };
     if let Some(a) = &archive {
         c.arg("--download-archive").arg(a).arg("--verbose");
     }
-    c.arg("--").arg(&job.url);
+    c.arg("--");
+    if fixed {
+        c.args(todo.iter().map(|(_, id)| format!("https://www.youtube.com/watch?v={id}")));
+    } else {
+        c.arg(&job.url);
+    }
     c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let started = SystemTime::now();
     let mut child = c.spawn().map_err(|e| e.to_string())?;
@@ -1038,9 +1207,14 @@ fn run(job: Job) -> Result<(), String> {
             }
             cur_done = done;
             cur_total = total;
-            let idx = num(5).map(|x| x as u32);
-            // mix limité aux N premiers : la progression se compte sur N
-            let n = num(6).map(|x| x as u32).map(|n| o.limit.map_or(n, |l| n.min(l))).or(o.limit);
+            // mix aux titres fixés : la place du titre dans la liste (reconnu à son id), sur N
+            let (idx, n) = if fixed {
+                let id = p.get(7).map(|x| x.trim()).unwrap_or("");
+                (o.ids.iter().position(|x| x == id).map(|i| i as u32 + 1), Some(o.ids.len() as u32))
+            } else {
+                // mix limité aux N premiers : la progression se compte sur N
+                (num(5).map(|x| x as u32), num(6).map(|x| x as u32).map(|n| o.limit.map_or(n, |l| n.min(l))).or(o.limit))
+            };
             let expect = job.opts.expect;
             let all = finished_bytes + done;
             let pct = if o.playlist {
@@ -1104,7 +1278,7 @@ fn run(job: Job) -> Result<(), String> {
     let status = child.wait().map_err(|e| e.to_string())?;
     let _ = err_thread.join();
     let err = err_buf.lock().clone();
-    let skipped = skipped_n.load(std::sync::atomic::Ordering::Relaxed);
+    let skipped = skipped_n.load(std::sync::atomic::Ordering::Relaxed) + pre_skipped;
     if let Some(a) = &archive {
         let _ = std::fs::remove_file(a);
     }
@@ -1245,13 +1419,15 @@ fn subs_to_text(dir: &Path, since: SystemTime, vid: &str) -> Result<PathBuf, Str
 }
 
 fn cleanup_partial(dir: &Path, job: &Job) {
-    if job.live || job.opts.vid.is_empty() {
+    // mix aux titres fixés : les morceaux de chacun de ses titres
+    let tags: Vec<String> = if job.opts.ids.is_empty() { vec![job.opts.vid.clone()] } else { job.opts.ids.clone() }
+        .into_iter().filter(|v| !v.is_empty()).map(|v| format!("[{v}]")).collect();
+    if job.live || tags.is_empty() {
         return;
     }
-    let tag = format!("[{}]", job.opts.vid);
     for p in walk(dir) {
         let n = p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        if n.contains(&tag) && (n.contains(".part") || n.ends_with(".ytdl") || n.contains(".temp.") || n.contains(".f") && n.ends_with(".part")) {
+        if tags.iter().any(|t| n.contains(t)) &&(n.contains(".part") || n.ends_with(".ytdl") || n.contains(".temp.") || n.contains(".f") && n.ends_with(".part")) {
             let _ = std::fs::remove_file(&p);
         }
     }

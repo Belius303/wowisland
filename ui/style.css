@@ -20,7 +20,7 @@ html, body {
   overflow: hidden;
   width: 100%;
   height: 100%;
-  font-family: "Segoe UI Variable Text", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-family: "Segoe UI Variable Text", "Segoe UI Variable Display", "Segoe UI", "Yu Gothic UI", "Meiryo UI", "Malgun Gothic", "Microsoft YaHei UI", "Tahoma", system-ui, sans-serif;
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
   user-select: none;
@@ -50,14 +50,30 @@ svg { display: block; }
   background: var(--island);
   transform: translateX(-50%);
   overflow: hidden;
-  will-change: width, height, border-radius;
-  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.18);
+  box-shadow:
+    inset 0 0.75px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.05),
+    0 0 0 0.5px rgba(255, 255, 255, 0.09),
+    0 8px 22px rgba(0, 0, 0, 0.28);
   transition: box-shadow 0.4s, opacity 0.35s var(--ease-out), filter 0.35s;
   contain: layout paint;
 }
-#island.big { box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 14px 40px rgba(0, 0, 0, 0.45); }
+#island.big {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -0.75px 0 rgba(255, 255, 255, 0.06),
+    0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    0 18px 46px rgba(0, 0, 0, 0.52);
+}
 #island.hidden { opacity: 0; filter: blur(6px); }
 #island.press { filter: brightness(1.25); }
+
+/* Met en pause toutes les animations CSS des vues/éléments masqués (évite le rendu 164 Hz invisible) */
+.view:not(.active), .view:not(.active) *,
+#island.hidden, #island.hidden *,
+#bubble:not(.show), #bubble:not(.show) * {
+  animation-play-state: paused !important;
+}
 
 .view {
   position: absolute;
@@ -65,16 +81,18 @@ svg { display: block; }
   left: 50%;
   transform: translateX(-50%) scale(0.92);
   opacity: 0;
+  visibility: hidden;
   filter: blur(7px);
   pointer-events: none;
-  transition: opacity 0.14s ease, filter 0.14s ease, transform 0.2s ease;
+  transition: opacity 0.14s ease, filter 0.14s ease, transform 0.2s ease, visibility 0s linear 0.16s;
 }
 .view.active {
   opacity: 1;
+  visibility: visible;
   filter: blur(0);
   transform: translateX(-50%) scale(1);
   pointer-events: auto;
-  transition: opacity 0.3s ease 0.07s, filter 0.34s ease 0.05s, transform 0.5s var(--ease-out) 0.03s;
+  transition: opacity 0.3s ease 0.07s, filter 0.34s ease 0.05s, transform 0.5s var(--ease-out) 0.03s, visibility 0s;
 }
 
 /* ---------------- compact ---------------- */
@@ -92,7 +110,7 @@ svg { display: block; }
 .orange { color: var(--orange); }
 .green { color: var(--green); }
 
-/* égaliseur */
+/* égaliseur (animé à 10 FPS synchronisés par app.js → zéro réveil Chromium 164 Hz) */
 .eq { display: flex; align-items: center; gap: 2.2px; height: 16px; }
 .eq i {
   display: block;
@@ -101,23 +119,12 @@ svg { display: block; }
   border-radius: 2px;
   background: var(--accent);
   transform-origin: center;
-  animation: eq 0.9s ease-in-out infinite alternate;
+  transform: scaleY(0.22);
   transition: background 0.6s;
 }
-.eq i:nth-child(1) { animation-duration: 0.74s; }
-.eq i:nth-child(2) { animation-duration: 0.53s; animation-delay: -0.2s; }
-.eq i:nth-child(3) { animation-duration: 0.87s; animation-delay: -0.4s; }
-.eq i:nth-child(4) { animation-duration: 0.61s; animation-delay: -0.1s; }
-.eq i:nth-child(5) { animation-duration: 0.79s; animation-delay: -0.5s; }
-.eq.paused i { animation-play-state: paused; transform: scaleY(0.22); transition: transform 0.4s; }
+.eq.paused i { transform: scaleY(0.22) !important; transition: transform 0.3s; }
 .eq.big { height: 22px; gap: 3px; }
 .eq.big i { width: 3.4px; }
-@keyframes eq {
-  0% { transform: scaleY(0.2); }
-  35% { transform: scaleY(0.85); }
-  60% { transform: scaleY(0.45); }
-  100% { transform: scaleY(1); }
-}
 
 /* ---------------- batterie ---------------- */
 .battery {
@@ -457,11 +464,10 @@ html[lang="en"] .mx-row.def .mx-name::after { content: "default"; }
   transition: transform 0.55s var(--ease-out), opacity 0.3s, filter 0.3s;
   display: grid;
   place-items: center;
-  will-change: transform, left;
 }
 #bubble.show { opacity: 1; transform: translateX(0) scale(1); }
 .bubble-inner { width: 100%; height: 100%; display: grid; place-items: center; }
-.bubble-inner img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; animation: spin 8s linear infinite; }
+.bubble-inner img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
 .bubble-inner img.paused { animation-play-state: paused; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .ring { width: 24px; height: 24px; }
@@ -579,7 +585,7 @@ html[lang="en"] .mx-row.def .mx-name::after { content: "default"; }
 .g-play:active { transform: scale(0.93); }
 .g-play.busy { opacity: 0.7; pointer-events: none; }
 .g-live { width: 34px; height: 34px; display: grid; place-items: center; color: var(--green); flex: none; }
-.g-live svg { width: 20px; height: 20px; animation: glive 2s ease-in-out infinite; }
+.g-live svg { width: 20px; height: 20px; transition: opacity 0.35s; }
 @keyframes glive { 50% { opacity: 0.45; } }
 
 /* ---------------- coach League of Legends ---------------- */
@@ -741,7 +747,7 @@ html[lang="en"] .mx-row.def .mx-name::after { content: "default"; }
   overflow: hidden;
 }
 .dl-ic svg { width: 14px; height: 14px; }
-.dl-ic .dl-arrow { animation: dlDrop 1.25s cubic-bezier(.5, 0, .5, 1) infinite; }
+.dl-ic .dl-arrow { animation: dlDrop 1.25s steps(14, end) infinite; }
 @keyframes dlDrop {
   0% { transform: translateY(-14px); opacity: 0; }
   30% { opacity: 1; }
@@ -753,7 +759,7 @@ html[lang="en"] .mx-row.def .mx-name::after { content: "default"; }
 .dl-ic.small { width: 24px; height: 24px; }
 [data-view="compact"] .dl-bar { display: none; }
 [data-view="compact"].dl .dl-bar { display: block; position: absolute; left: 14px; right: 14px; bottom: 2px; height: 2px; border-radius: 1px; background: rgba(10, 132, 255, 0.18); overflow: hidden; }
-.dl-bar i, .dl-track i { position: absolute; top: 0; bottom: 0; width: 40%; border-radius: inherit; background: linear-gradient(90deg, transparent, #3d9bff, #9fd0ff, #3d9bff, transparent); animation: dlSweep 1.4s ease-in-out infinite; }
+.dl-bar i, .dl-track i { position: absolute; top: 0; bottom: 0; width: 40%; border-radius: inherit; background: linear-gradient(90deg, transparent, #3d9bff, #9fd0ff, #3d9bff, transparent); animation: dlSweep 1.4s steps(16, end) infinite; }
 @keyframes dlSweep { from { left: -40%; } to { left: 100%; } }
 #island.bump { animation: bump 0.62s var(--ease-out); }
 @keyframes bump {
@@ -856,32 +862,135 @@ html[lang="en"] .mx-row.def .mx-name::after { content: "default"; }
 [data-view="pill"].out .p-av { filter: grayscale(0.8); opacity: 0.75; }
 @keyframes pPop { 0% { transform: scale(0.3); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
 
-/* ---------------- paroles ---------------- */
-.x-lyric { display: none; height: 40px; margin-top: 8px; padding: 0 2px; overflow: hidden; }
-.x-lyric.on { display: block; }
-.ly-cur { font-size: 14px; font-weight: 650; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg); }
-.ly-nxt { font-size: 12px; line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg3); }
-.x-lyric.swap .ly-cur, .x-lyric.swap .ly-nxt { animation: lyIn 0.38s var(--ease-out) both; }
-.x-lyric.swap .ly-nxt { animation-delay: 0.05s; }
-@keyframes lyIn { from { transform: translateY(9px); opacity: 0; filter: blur(2px); } to { transform: none; opacity: 1; filter: none; } }
-.c-mid.lyr { animation: lyIn 0.35s var(--ease-out) both; }
-/* karaoké : la partie chantée en blanc, une bordure douce qui glisse, le reste en retrait */
-@property --kp { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
-.kar {
-  --kp: 0%;
-  background: linear-gradient(90deg, #fff calc(var(--kp) - 14%), rgba(255, 255, 255, 0.36) var(--kp));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  transition: --kp 0.22s linear;
+/* ---------------- paroles (multilingue LTR/RTL/CJK, auto-pan compact, 2 lignes équilibrées, vue complète Apple Music) ---------------- */
+.x-lyric {
+  display: none;
+  min-height: 44px;
+  max-height: 76px;
+  margin-top: 8px;
+  padding: 5px 8px;
+  margin-left: -6px;
+  margin-right: -6px;
+  border-radius: 11px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: background 0.18s ease;
 }
-.c-mid .kar { text-shadow: none; filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.12)); }
+.x-lyric:hover { background: rgba(255, 255, 255, 0.07); }
+.x-lyric.on { display: block; }
+.ly-cur {
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 18.5px;
+  color: var(--fg);
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+}
+.ly-cur.rtl, .ly-nxt.rtl { text-align: right; font-family: "Segoe UI", "Tahoma", "Arial", sans-serif; }
+.ly-cur.cjk, .ly-nxt.cjk { font-family: "Yu Gothic UI", "Meiryo UI", "Malgun Gothic", "Microsoft YaHei UI", "Segoe UI Variable Text", sans-serif; line-height: 19.5px; }
+.ly-nxt {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg3);
+  unicode-bidi: plaintext;
+}
+.x-lyric.swap .ly-cur, .x-lyric.swap .ly-nxt { animation: lyIn 0.34s var(--ease-out) both; }
+.x-lyric.swap .ly-nxt { animation-delay: 0.04s; }
+@keyframes lyIn { from { transform: translateY(7px); opacity: 0; filter: blur(2px); } to { transform: none; opacity: 1; filter: none; } }
+.c-mid.lyr { animation: lyIn 0.32s var(--ease-out) both; }
+
+/* Karaoké double-couche clip-path (ciseaux GPU purs) : 0 fuite texture Skia, 0 réveil 164 Hz,
+   100 % fidèle aux ligatures arabes (RTL droite→gauche), aux kanji CJK et au latin (LTR gauche→droite). */
+.kar-line {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.kar-block { display: flex; flex-direction: column; gap: 1px; }
+.kar-block.rtl { align-items: flex-end; }
+.kar-base { color: rgba(255, 255, 255, 0.36); }
+.kar-lit {
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  pointer-events: none;
+  user-select: none;
+  clip-path: inset(0 100% 0 0);
+}
+.kar-line[dir="rtl"] .kar-lit {
+  clip-path: inset(0 0 0 100%);
+}
+
+/* Mode compact : auto-pan fluide synchronisé aux paroles pour les longues phrases (zéro coupure « … ») */
+.c-mid.kar-pan {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  overflow: hidden;
+  text-overflow: clip !important;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+}
+.c-mid.kar-pan[dir="rtl"] { justify-content: flex-end; }
+.c-mid .kar-track {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* Vue paroles complètes style Apple Music (clic sur .x-lyric dans l'île étendue) */
+.x-lyfull { display: none; }
+[data-view="expanded"].lyricing .x-lyfull {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  left: 20px; right: 20px; top: 16px; bottom: 62px;
+}
+[data-view="expanded"].lyricing .x-media, [data-view="expanded"].lyricing .x-home, [data-view="expanded"].lyricing .x-timerpick,
+[data-view="expanded"].lyricing .x-mixer, [data-view="expanded"].lyricing .x-notifs, [data-view="expanded"].lyricing .x-dls,
+[data-view="expanded"].lyricing .x-clips, [data-view="expanded"].lyricing .x-voice, [data-view="expanded"].lyricing .x-claude,
+[data-view="expanded"].lyricing .x-grab, [data-view="expanded"].lyricing .x-music { display: none !important; }
+.lyf-head { display: flex; align-items: center; gap: 10px; height: 34px; flex: none; margin-bottom: 10px; }
+.lyf-head img { width: 32px; height: 32px; border-radius: 7px; object-fit: cover; flex: none; background: rgba(255,255,255,0.08); }
+.lyf-head img[src=""] { display: none; }
+.lyf-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lyf-meta b { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lyf-meta span { font-size: 11px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lyf-src { font-size: 10px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg3); background: rgba(255,255,255,0.07); padding: 2px 7px; border-radius: 7px; flex: none; }
+.lyf-list {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 14px 6px 26px 2px; margin-right: -8px;
+  display: flex; flex-direction: column; gap: 11px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 22px), transparent 100%);
+}
+.lyf-list::-webkit-scrollbar { width: 4px; }
+.lyf-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 2px; }
+.lyf-ln {
+  font-size: 15px; font-weight: 650; line-height: 1.38;
+  color: rgba(255, 255, 255, 0.36);
+  border-radius: 10px; padding: 4px 8px; margin: 0 -8px;
+  cursor: pointer; unicode-bidi: plaintext; overflow-wrap: anywhere; text-wrap: balance;
+  transition: color 0.25s, transform 0.3s var(--ease-out), opacity 0.25s, background 0.16s, filter 0.25s;
+}
+.lyf-ln.rtl { text-align: right; font-family: "Segoe UI", "Tahoma", "Arial", sans-serif; }
+.lyf-ln.cjk { font-family: "Yu Gothic UI", "Meiryo UI", "Malgun Gothic", "Microsoft YaHei UI", "Segoe UI Variable Text", sans-serif; }
+.lyf-ln.far { opacity: 0.65; filter: blur(0.5px); }
+.lyf-ln:hover { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.85); filter: none; opacity: 1; }
+.lyf-ln.cur { color: #fff; font-size: 16.5px; opacity: 1; filter: none; transform: scale(1.015); transform-origin: left center; }
+.lyf-ln.cur.rtl { transform-origin: right center; }
+.lyf-ln.plain { color: rgba(255, 255, 255, 0.82); font-size: 14px; font-weight: 550; cursor: default; filter: none; opacity: 1; }
 
 /* ---------------- gestes sur la musique ---------------- */
 .x-top { position: relative; touch-action: none; user-select: none; }
 .x-top .art-wrap { cursor: pointer; transition: transform 0.2s var(--ease-out); }
 .x-top .art-wrap:hover { transform: scale(1.04); }
 .x-top .art-wrap:active { transform: scale(0.96); }
-.x-top.drag .art-wrap, .x-top.drag .meta { transition: none; }
-.x-top .art-wrap, .x-top .meta { will-change: transform; }
+.x-top.drag .art-wrap, .x-top.drag .meta { transition: none; will-change: transform; }
 .x-top.sw-next .art-wrap, .x-top.sw-next .meta { animation: swNext 0.45s var(--ease-out); }
 .x-top.sw-prev .art-wrap, .x-top.sw-prev .meta { animation: swPrev 0.45s var(--ease-out); }
 @keyframes swNext { 0% { transform: translateX(-34px); opacity: 0; } 40% { transform: translateX(16px); opacity: 0; } 100% { transform: none; opacity: 1; } }
@@ -901,7 +1010,7 @@ html[lang="en"] .mx-row.def .mx-name::after { content: "default"; }
 .tool[data-tool="claude"] { color: #e8a184; }
 .tool.cl-on { background: rgba(217, 119, 87, 0.28); color: #f0b49c; }
 .tool.cl-busy { position: relative; }
-.tool.cl-busy::after { content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: #e8875f; animation: clpulse 1.1s ease-in-out infinite; }
+.tool.cl-busy::after { content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: #e8875f; animation: clpulse 1.1s steps(10, end) infinite; }
 @keyframes clpulse { 50% { opacity: 0.25; transform: scale(0.7); } }
 .cl-head { display: flex; align-items: center; gap: 10px; height: 26px; flex: none; margin-bottom: 8px; }
 .cl-id { display: flex; align-items: center; gap: 6px; min-width: 0; flex: none; }
@@ -939,7 +1048,7 @@ html[lang="en"] .mx-row.def .mx-name::after { content: "default"; }
 .cl-a:hover .cl-copy { opacity: 1; }
 .cl-copy.ok { color: var(--green); opacity: 1; }
 .cl-dots { display: flex; gap: 4px; padding: 4px 0; }
-.cl-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--fg2); animation: cldot 1.2s ease-in-out infinite; }
+.cl-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--fg2); animation: cldot 1.2s steps(12, end) infinite; }
 .cl-dots i:nth-child(2) { animation-delay: 0.15s; } .cl-dots i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes cldot { 30% { transform: translateY(-3px); opacity: 1; } 0%, 60%, 100% { opacity: 0.35; transform: none; } }
 .cl-empty { margin: auto 0; text-align: center; font-size: 12.5px; color: var(--fg2); line-height: 1.5; padding: 0 16px; }

@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod alerts;
+mod apps;
+mod exes;
 mod claude;
 mod grab;
 mod audio;
@@ -23,9 +25,13 @@ mod notifications;
 mod otp;
 mod overlay;
 mod player;
+mod quick;
 mod privacy;
 mod screenshot;
 mod spotify;
+mod taskbar;
+mod barx;
+mod tray;
 mod update;
 
 use serde::{Deserialize, Serialize};
@@ -76,9 +82,53 @@ fn restart(app: &AppHandle) {
     log("relance impossible");
 }
 
-/// Arguments WebView2 communs (doivent être identiques pour toutes les fenêtres) : moins de processus
-/// et de services Edge inutiles pour une petite UI locale → moins de RAM.
-pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,msEdgeTranslate,AutofillServerCommunication,msEdgeShopping,SpareRendererForSitePerProcess --disable-background-networking --disable-component-update --disable-sync --disable-default-apps --disable-extensions --no-pings --renderer-process-limit=1 --js-flags=--max-old-space-size=96";
+/// Arguments WebView2 communs (doivent être identiques pour toutes les fenêtres) :
+/// 1 seul processus renderer partagé (island + bar + barsec), zéro crashpad, caches bornés, tas V8 compact → RAM minimale.
+pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,msEdgeTranslate,AutofillServerCommunication,msEdgeShopping,SpareRendererForSitePerProcess,CalculateNativeWinOcclusion,SitePerProcess,IsolateOrigins,BackForwardCache,MediaRouter,OptimizationHints,InterestFeedContentSuggestions,PaintHolding,PreloadMediaEngagementData,HardwareMediaKeyHandling --disable-site-isolation-trials --disable-background-networking --disable-component-update --disable-sync --disable-default-apps --disable-extensions --disable-breakpad --disable-crash-reporter --disable-software-rasterizer --disable-speech-api --disable-notifications --disable-remote-fonts --no-pings --renderer-process-limit=1 --num-raster-threads=1 --disk-cache-size=1048576 --media-cache-size=1048576 --js-flags=\"--max-old-space-size=48 --optimize-for-size\"";
+
+/// Allège en douceur le WorkingSet de dynamic-island et de ses enfants WebView2 au repos (libère les pages froides de démarrage).
+fn trim_working_sets() {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+    };
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcess, PROCESS_SET_QUOTA};
+    extern "system" {
+        fn SetProcessWorkingSetSize(h: isize, min: usize, max: usize) -> i32;
+    }
+    unsafe {
+        let _ = SetProcessWorkingSetSize(GetCurrentProcess().0 as isize, usize::MAX, usize::MAX);
+        let me = std::process::id();
+        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return };
+        let mut pe = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut children: Vec<u32> = vec![me];
+        let mut all: Vec<(u32, u32)> = vec![];
+        if Process32FirstW(snap, &mut pe).is_ok() {
+            loop {
+                all.push((pe.th32ProcessID, pe.th32ParentProcessID));
+                if Process32NextW(snap, &mut pe).is_err() {
+                    break;
+                }
+            }
+        }
+        let _ = CloseHandle(snap);
+        // 3 niveaux de descendance (dynamic-island → browser-host → gpu/renderer/utility)
+        for _ in 0..3 {
+            let cur = children.clone();
+            for &(pid, ppid) in &all {
+                if cur.contains(&ppid) && !children.contains(&pid) {
+                    children.push(pid);
+                }
+            }
+        }
+        for pid in children.into_iter().skip(1) {
+            if let Ok(h) = OpenProcess(PROCESS_SET_QUOTA, false, pid) {
+                let _ = SetProcessWorkingSetSize(h.0 as isize, usize::MAX, usize::MAX);
+                let _ = CloseHandle(h);
+            }
+        }
+    }
+}
 
 /// Les réglages sont créés à la demande et détruits à la fermeture (pas de WebView qui dort en RAM).
 fn show_settings(app: &AppHandle) {
@@ -102,6 +152,189 @@ fn show_settings(app: &AppHandle) {
 }
 
 // ---------------- commandes appelées par l'UI ----------------
+
+// --- barre des tâches ---
+
+#[tauri::command]
+fn bar_state(window: tauri::WebviewWindow) -> serde_json::Value {
+    taskbar::state(window.label())
+}
+
+/// Fenêtres ouvertes (une barre qui a pu manquer des évènements se recale).
+#[tauri::command]
+fn bar_windows() -> Vec<taskbar::WinInfo> {
+    taskbar::windows()
+}
+
+/// L'écran (HMONITOR) où se trouve cette barre, pour n'y lister que ses fenêtres.
+#[tauri::command]
+fn bar_monitor(window: tauri::WebviewWindow) -> i64 {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST};
+    match window.hwnd() {
+        Ok(h) => unsafe { MonitorFromWindow(HWND(h.0), MONITOR_DEFAULTTONEAREST).0 as i64 },
+        Err(_) => 0,
+    }
+}
+
+#[tauri::command]
+fn bar_rects(window: tauri::WebviewWindow, rects: Vec<overlay::Rect>) {
+    taskbar::set_rects(window.label(), rects);
+}
+
+#[tauri::command]
+fn bar_pop_open(window: tauri::WebviewWindow, on: bool) {
+    taskbar::set_pop_open(window.label(), on);
+}
+
+#[tauri::command]
+async fn bar_icon(exe: String, id: Option<i64>) -> Option<serde_json::Value> {
+    tauri::async_runtime::spawn_blocking(move || taskbar::icon(&exe, id)).await.ok().flatten()
+}
+
+#[tauri::command]
+async fn bar_activate(id: i64) {
+    let _ = tauri::async_runtime::spawn_blocking(move || taskbar::activate(id)).await;
+}
+
+#[tauri::command]
+async fn bar_close(id: i64) {
+    // hors du fil principal : une fenêtre administrateur passe par l'invite UAC (taskkill), qui peut attendre
+    let _ = tauri::async_runtime::spawn_blocking(move || taskbar::close(id)).await;
+}
+
+#[tauri::command]
+async fn bar_end_task(ids: Vec<i64>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || taskbar::end_task(&ids)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn bar_launch(path: String) -> Result<(), String> {
+    taskbar::launch(&path)
+}
+
+/// Ctrl+Maj+clic : lance l'appli en administrateur (invite UAC de Windows).
+#[tauri::command]
+async fn bar_launch_admin(path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use windows::core::HSTRING;
+        use windows::Win32::UI::Shell::ShellExecuteW;
+        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let r = unsafe { ShellExecuteW(None, &HSTRING::from("runas"), &HSTRING::from(path.as_str()), None, None, SW_SHOWNORMAL) };
+        // > 32 : lancé (sinon annulé à l'invite UAC, ou introuvable)
+        if r.0 as isize > 32 { Ok(()) } else { Err("lancement annulé".into()) }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn bar_pin(path: String, pin: bool, before: Option<usize>) -> Vec<String> {
+    taskbar::set_pin(&path, pin, before)
+}
+
+#[tauri::command]
+fn bar_set_pins(pins: Vec<String>) -> Vec<String> {
+    taskbar::set_pins(pins)
+}
+
+#[tauri::command]
+fn bar_layout(left: Vec<String>, right: Vec<String>) {
+    taskbar::set_layout(left, right)
+}
+
+#[tauri::command]
+fn bar_key(which: String) -> Result<(), String> {
+    taskbar::shortcut(&which)
+}
+
+#[tauri::command]
+fn bar_peek(app: AppHandle) {
+    taskbar::peek_native(&app);
+}
+
+/// Applis installées (recherche de la barre).
+#[tauri::command]
+async fn bar_apps() -> Vec<apps::App> {
+    tauri::async_runtime::spawn_blocking(apps::list).await.unwrap_or_default()
+}
+
+/// Programmes (.exe) des disques qui correspondent à la recherche (jeux hors Steam, portables…).
+#[tauri::command]
+async fn bar_find_exe(q: String) -> Vec<exes::Hit> {
+    tauri::async_runtime::spawn_blocking(move || exes::find(&q, 6)).await.unwrap_or_default()
+}
+
+/// La barre accepte le clavier (champ de recherche) ou redevient « sans focus ».
+#[tauri::command]
+async fn bar_focus(window: tauri::WebviewWindow, on: bool) {
+    // AttachThreadInput peut attendre une appli figée au premier plan : jamais sur le fil principal
+    let h = overlay::hwnd_of(&window).0 as isize;
+    let _ = tauri::async_runtime::spawn_blocking(move || focus::island_focus(windows::Win32::Foundation::HWND(h as _), on)).await;
+}
+
+#[tauri::command]
+async fn bar_tray_click(window: tauri::WebviewWindow, key: String, button: String, x: f64, y: f64) {
+    let label = window.label().to_string();
+    let _ = tauri::async_runtime::spawn_blocking(move || taskbar::tray_click(&label, &key, &button, x, y)).await;
+}
+
+#[tauri::command]
+async fn bar_pins_reimport() -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(taskbar::reimport_pins).await.unwrap_or_default()
+}
+
+#[tauri::command]
+fn bar_sys() -> serde_json::Value {
+    taskbar::sys_load()
+}
+
+#[tauri::command]
+fn bar_prefs_get() -> serde_json::Value {
+    barx::prefs_get()
+}
+
+#[tauri::command]
+fn bar_prefs_set(app: AppHandle, prefs: serde_json::Value) {
+    barx::prefs_set(&app, prefs)
+}
+
+#[tauri::command]
+async fn bar_opt_set(app: AppHandle, key: String, value: serde_json::Value) {
+    barx::opt_set(&app, &key, value)
+}
+
+// async : une fenêtre ne doit pas être créée pendant un appel synchrone de l'interface
+#[tauri::command]
+async fn bar_settings(app: AppHandle, section: Option<String>) {
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || barx::show_settings(&a, section));
+}
+
+#[tauri::command]
+fn bar_thumbs(window: tauri::WebviewWindow, list: Vec<barx::Thumb>) -> Vec<serde_json::Value> {
+    barx::thumbs(&window, list)
+}
+
+#[tauri::command]
+fn bar_temp() -> Option<f64> {
+    barx::temp()
+}
+
+#[tauri::command]
+async fn weather_search(q: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || barx::weather_search(&q)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn weather_get(lat: f64, lon: f64, unit: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || barx::weather(lat, lon, &unit)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn bar_quit(app: AppHandle) {
+    app.exit(0);
+}
 
 #[tauri::command]
 fn set_island_rects(rects: Vec<overlay::Rect>) {
@@ -401,23 +634,53 @@ async fn claude_usage() -> Option<serde_json::Value> {
     tauri::async_runtime::spawn_blocking(claude::usage).await.ok().flatten()
 }
 
+/// Tous les comptes Claude enregistrés et leurs quotas (widget de la barre).
+#[tauri::command]
+async fn claude_accounts() -> serde_json::Value {
+    tauri::async_runtime::spawn_blocking(claude::accounts_usage).await.unwrap_or(serde_json::Value::Null)
+}
+
+#[tauri::command]
+fn claude_add_account() -> Result<(), String> {
+    claude::add_account()
+}
+
+#[tauri::command]
+fn claude_relogin(id: String) -> Result<(), String> {
+    claude::relogin(&id)
+}
+
+#[tauri::command]
+fn claude_remove_account(id: String) -> Result<(), String> {
+    claude::remove_account(&id)
+}
+
 #[tauri::command]
 fn claude_login() -> Result<(), String> {
     claude::login()
 }
 
 #[tauri::command]
-async fn lyrics(artist: String, title: String, album: String, duration: f64) -> Option<Vec<lyrics::Line>> {
+async fn lyrics(artist: String, title: String, album: String, duration: f64) -> Option<lyrics::LyricsResult> {
     tauri::async_runtime::spawn_blocking(move || lyrics::get(&artist, &title, &album, duration)).await.ok().flatten()
 }
 
 #[tauri::command]
 async fn media_open(id: String, app: String) -> Result<(), String> {
+    if media::is_own(&id) {
+        return player::open_folder();
+    }
     tauri::async_runtime::spawn_blocking(move || focus::open_media_app(&id, &app)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 async fn media_volume(id: String, app: String, delta: f32) -> Result<serde_json::Value, String> {
+    if media::is_own(&id) {
+        let cur = player::volume() as f32;
+        let next = (cur + delta * 100.0).round().clamp(0.0, 100.0) as u8;
+        player::set_volume(next);
+        return Ok(serde_json::json!({ "volume": next as f32 / 100.0, "app": true }));
+    }
     let stem = id.trim_end_matches(".exe").rsplit(['\\', '!']).next().unwrap_or("").to_lowercase();
     let mut names = vec![];
     for n in [stem, app.to_lowercase().replace(' ', "")] {
@@ -616,6 +879,16 @@ struct SettingsDto {
     yt_cookies: String,
     #[serde(default = "yes")]
     update_check: bool,
+    #[serde(default)]
+    bar: bool,
+    #[serde(default = "yes")]
+    bar_hide_native: bool,
+    #[serde(default)]
+    bar_autohide: bool,
+    #[serde(default)]
+    bar_style: String,
+    #[serde(default)]
+    bar_size: String,
 }
 
 fn yes() -> bool {
@@ -644,6 +917,11 @@ fn get_settings() -> SettingsDto {
         lang: c.lang,
         yt_cookies: c.yt_cookies,
         update_check: c.update_check,
+        bar: c.bar,
+        bar_hide_native: c.bar_hide_native,
+        bar_autohide: c.bar_autohide,
+        bar_style: c.bar_style,
+        bar_size: c.bar_size,
     }
 }
 
@@ -669,7 +947,17 @@ fn save_settings(app: AppHandle, s: SettingsDto) -> Result<(), String> {
         c.lang = s.lang;
         c.yt_cookies = s.yt_cookies;
         c.update_check = s.update_check;
+        c.bar = s.bar;
+        c.bar_hide_native = s.bar_hide_native;
+        c.bar_autohide = s.bar_autohide;
+        if matches!(s.bar_style.as_str(), "glass" | "frost" | "dark" | "blood") {
+            c.bar_style = s.bar_style;
+        }
+        if matches!(s.bar_size.as_str(), "s" | "m" | "l") {
+            c.bar_size = s.bar_size;
+        }
     })?;
+    taskbar::apply(&app);
     std::thread::spawn(|| winnotif::sync(false));
     set_autostart(autostart)?;
     if lang_changed {
@@ -816,6 +1104,13 @@ fn step(s: &'static str) {
 fn main() {
     let t0 = std::time::Instant::now();
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // processus garde de la barre des tâches : il ne fait qu'attendre la fin de l'instance principale
+    if args.first().is_some_and(|a| a == "--bar-guard") {
+        if let Some(pid) = args.get(1).and_then(|p| p.parse::<u32>().ok()) {
+            taskbar::guard(pid);
+        }
+        return;
+    }
     let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
     log(&format!("lancement : pid {} {exe} {args:?}", std::process::id()));
     if already_running() {
@@ -902,6 +1197,10 @@ fn main() {
             claude_reset,
             claude_status,
             claude_usage,
+            claude_accounts,
+            claude_add_account,
+            claude_remove_account,
+            claude_relogin,
             claude_login,
             lyrics,
             media_open,
@@ -922,11 +1221,56 @@ fn main() {
             update_pending,
             update_check_now,
             update_install,
+            bar_state,
+            bar_monitor,
+            bar_windows,
+            bar_rects,
+            bar_pop_open,
+            bar_icon,
+            bar_activate,
+            bar_close,
+            bar_launch,
+            bar_prefs_get,
+            bar_prefs_set,
+            bar_opt_set,
+            bar_settings,
+            bar_thumbs,
+            bar_temp,
+            weather_search,
+            weather_get,
+            bar_pin,
+            bar_set_pins,
+            bar_layout,
+            bar_key,
+            bar_peek,
+            bar_tray_click,
+            bar_launch_admin,
+            quick::quick_state,
+            quick::quick_wifi_list,
+            quick::quick_wifi_connect,
+            quick::quick_wifi_disconnect,
+            quick::quick_radio,
+            quick::quick_mic,
+            quick::quick_dark,
+            quick::quick_brightness,
+            quick::quick_brightness_set,
+            quick::mullvad_status,
+            quick::mullvad_connect,
+            quick::mullvad_disconnect,
+            quick::mullvad_relays,
+            quick::mullvad_set_location,
+            bar_apps,
+            bar_find_exe,
+            bar_end_task,
+            bar_focus,
+            bar_pins_reimport,
+            bar_quit,
+            bar_sys,
         ])
         .on_window_event(|window, event| {
             // Fermer l'island (Alt+F4) ne doit pas quitter : on ne ferme que les réglages.
             if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "island" {
+                if window.label() == "island" || window.label() == "bar" || window.label().starts_with("barsec") {
                     api.prevent_close();
                 }
             }
@@ -941,7 +1285,18 @@ fn main() {
             step("gmail");
             gmail::restart(&handle);
 
+            // La fenêtre de l'île n'est plus créée par Tauri avant ce point (« create »: false) : on crée
+            // d'abord la barre des tâches (c'est elle qu'on attend à l'ouverture de session), puis l'île.
+            step("barre des tâches");
+            taskbar::start(&handle);
             step("fenêtre de l'île");
+            let t_island = std::time::Instant::now();
+            if handle.get_webview_window("island").is_none() {
+                if let Some(cfg) = handle.config().app.windows.iter().find(|w| w.label == "island").cloned() {
+                    tauri::WebviewWindowBuilder::from_config(&handle, &cfg)?.build()?;
+                }
+            }
+            log(&format!("démarrage : île créée en {} ms", t_island.elapsed().as_millis()));
             overlay::setup(&handle)?;
 
             // Icône dans la zone de notification. Juste après l'ouverture de session, la barre des tâches
@@ -978,6 +1333,7 @@ fn main() {
             notifications::start(handle.clone());
             iphone::start(handle.clone());
             games::start(handle.clone());
+            exes::warm();
             lol::start(handle.clone());
             privacy::start(handle.clone());
             clipboard::start(handle.clone());
@@ -990,11 +1346,28 @@ fn main() {
                 show_settings(&handle);
             }
             BOOT_DONE.store(true, std::sync::atomic::Ordering::SeqCst);
+            std::thread::Builder::new()
+                .name("mem-trim".into())
+                .spawn(|| {
+                    std::thread::sleep(std::time::Duration::from_secs(18));
+                    trim_working_sets();
+                    loop {
+                        std::thread::sleep(std::time::Duration::from_secs(300));
+                        trim_working_sets();
+                    }
+                })
+                .ok();
             log(&format!("démarrage terminé en {} ms", t0.elapsed().as_millis()));
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("erreur au lancement de WowIsland");
+        .build(tauri::generate_context!())
+        .expect("erreur au lancement de WowIsland")
+        .run(|_app, ev| {
+            // rend la place en bas de l'écran et la barre de Windows
+            if let tauri::RunEvent::Exit = ev {
+                taskbar::shutdown();
+            }
+        });
 }
 
 /// Menu de l'icône de la barre des tâches, dans la langue choisie.
@@ -1002,12 +1375,13 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let fr = config::lang() == "fr";
     let t = |a: &'static str, b: &'static str| if fr { a } else { b };
     let settings_i = MenuItem::with_id(app, "settings", t("Réglages…", "Settings…"), true, None::<&str>)?;
+    let barset_i = MenuItem::with_id(app, "barset", t("Paramètres de la barre…", "Taskbar settings…"), true, None::<&str>)?;
     let shots_i = MenuItem::with_id(app, "shots", t("Ouvrir le dossier des captures", "Open screenshots folder"), true, None::<&str>)?;
     let recenter_i = MenuItem::with_id(app, "recenter", t("Recentrer l'island", "Re-center the island"), true, None::<&str>)?;
     let restart_i = MenuItem::with_id(app, "restart", t("Relancer WowIsland", "Restart WowIsland"), true, None::<&str>)?;
     let quit_i = MenuItem::with_id(app, "quit", t("Quitter", "Quit"), true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    Menu::with_items(app, &[&settings_i, &shots_i, &recenter_i, &sep, &restart_i, &quit_i])
+    Menu::with_items(app, &[&settings_i, &barset_i, &shots_i, &recenter_i, &sep, &restart_i, &quit_i])
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -1023,6 +1397,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, e| match e.id.as_ref() {
                     "settings" => show_settings(app),
+                    "barset" => barx::show_settings(app, None),
                     "shots" => { let _ = shell_open(&screenshot::shots_dir().to_string_lossy()); }
                     "recenter" => {
                         if let Some(w) = app.get_webview_window("island") { let _ = overlay::position(&w); }

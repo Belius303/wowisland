@@ -42,6 +42,11 @@ pub struct Diag {
 
 static LAST: once_cell::sync::Lazy<parking_lot::Mutex<PhoneState>> = once_cell::sync::Lazy::new(Default::default);
 
+/// Dernier état connu (pour une fenêtre qui s'ouvre après coup, ex. la barre des tâches).
+pub fn last() -> PhoneState {
+    LAST.lock().clone()
+}
+
 pub fn start(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut last = PhoneState::default();

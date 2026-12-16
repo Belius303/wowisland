@@ -104,7 +104,7 @@ fn run(app: AppHandle) {
             seen.retain(|id| current.contains(id));
             first = false;
         }
-        std::thread::sleep(Duration::from_millis(700));
+        std::thread::sleep(Duration::from_millis(1200));
     }
 }
 

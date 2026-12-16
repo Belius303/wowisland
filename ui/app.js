@@ -112,8 +112,9 @@ const S = {
   bdls: [], // téléchargements du navigateur (S.dls = ceux-ci + ceux de l'île)
   cl: { open: false, msgs: [], running: false, model: null, usage: null, rate: null, status: null, stick: false },
   dls: [], // téléchargements en cours
-  lyrics: { key: null, lines: null }, // paroles synchronisées du morceau affiché
+  lyrics: { key: null, lines: null, synced: true, source: "", maxW: 0 }, // paroles synchronisées (ou brutes) du morceau affiché
   lyricsCompact: false,
+  lyFull: false, // vue paroles complètes style Apple Music dans l'île étendue
   clipQ: "", // recherche dans le presse-papiers
   voice: null, // salon vocal Discord { linked, channel, members, mute, deaf, me }
   picking: false,
@@ -171,10 +172,11 @@ function baseSize(view) {
       const p = activities()[0];
       if (p === "media" || p === "media2") {
         // pochette + nom (titre, ou streamer pour un live) + égaliseur
-        // avec les paroles : largeur de la plus longue ligne, pour que l'île ne bouge pas à chaque ligne
-        const lw = p === "media" && lyricsCompactOn() ? Math.max(textWidth(S.media.title), lyricsMaxW()) : textWidth(compactLabel());
+        // avec les paroles : largeur confortable (jusqu'à 440 px) + auto-pan fluide si la phrase dépasse
+        const lw = p === "media" && lyricsCompactOn() ? Math.max(textWidth(S.media.title, 260), lyricsMaxW()) : textWidth(compactLabel(), 260);
         const w = 6 + 23 + 12 + lw + 12 + 22 + 10;
-        return [Math.round(Math.min(380, Math.max(268, w))), 34, 17];
+        const maxW = Math.min(440, Math.max(360, window.innerWidth - 110));
+        return [Math.round(Math.min(maxW, Math.max(268, w))), 34, 17];
       }
       if (p === "download") {
         const w = 6 + 23 + 12 + textWidth(compactLabel(), 200) + 12 + textWidth(dlLabel(S.dls[0])) + 14;
@@ -194,8 +196,8 @@ function baseSize(view) {
     case "expanded": {
       // Même largeur pour tous les onglets, et la hauteur ne rétrécit jamais tant que la souris est dessus :
       // sinon le bord de l'île passe sous le curseur, le survol se perd et l'île se referme.
-      let h = S.cl.open ? 440 : S.gr.open ? grPanelHeight() : S.mu.open ? muPanelHeight() : S.clipOpen ? clipPanelHeight() : S.notifOpen ? notifPanelHeight() : S.mixerOpen ? mixerHeight() : S.picking ? 190
-        : (hasMedia() ? 236 + (volSrc() ? 26 : 0) + (lyricsOn() ? 48 : 0) + otherMedias().length * 38 : 140 + (S.lol ? 10 + lolCardHeight() : S.game.running || S.game.last ? 66 : 0))
+      let h = S.cl.open || S.lyFull ? 440 : S.gr.open ? grPanelHeight() : S.mu.open ? muPanelHeight() : S.clipOpen ? clipPanelHeight() : S.notifOpen ? notifPanelHeight() : S.mixerOpen ? mixerHeight() : S.picking ? 190
+        : (hasMedia() ? 236 + (volSrc() ? 26 : 0) + (lyricsOn() ? 72 : 0) + otherMedias().length * 38 : 140 + (S.lol ? 10 + lolCardHeight() : S.game.running || S.game.last ? 66 : 0))
           + (S.dls.length ? 6 + Math.min(2, S.dls.length) * 40 : 0)
           + (voiceOn() ? 8 + voiceH() : 0);
       // jamais plus haut que la fenêtre transparente (sinon le bas est coupé)
@@ -279,11 +281,16 @@ function render() {
     springTo(...target);
   }
   reportRects();
+  syncLowHzAnims();
 }
 
+let _lastRectsSig = "";
 function reportRects() {
   const vw = window.innerWidth;
-  if (S.view === "hidden") return invoke("set_island_rects", { rects: [] });
+  if (S.view === "hidden") {
+    if (_lastRectsSig !== "[]") { _lastRectsSig = "[]"; invoke("set_island_rects", { rects: [] }); }
+    return;
+  }
   const [w, h] = S.target;
   const rects = [{ x: (vw - w) / 2, y: TOP, w, h }];
   const arr = arrowsShown();
@@ -293,6 +300,9 @@ function reportRects() {
     rects.push({ x: vw / 2 + w / 2 + ARGAP, y: TOP + 2, w: ARW, h: 30, zone: 1 });
   }
   if (bubble.classList.contains("show")) rects.push({ x: vw / 2 + w / 2 + 7 + (arr ? ARW + ARGAP : 0), y: TOP, w: 34, h: 34 });
+  const sig = JSON.stringify(rects);
+  if (sig === _lastRectsSig) return;
+  _lastRectsSig = sig;
   invoke("set_island_rects", { rects });
 }
 
@@ -315,9 +325,15 @@ function compactLabel() {
   return (m.duration > 0 ? m.title : m.artist || m.title) || "";
 }
 const measureCtx = document.createElement("canvas").getContext("2d");
-function textWidth(t, cap = 250) {
+function textWidth(t, cap = 320, fontSize = 12.5) {
   if (!t) return 0;
-  measureCtx.font = '600 12.5px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
+  const sc = scriptInfo(t);
+  const fam = sc.cjk
+    ? '"Yu Gothic UI", "Meiryo UI", "Malgun Gothic", "Microsoft YaHei UI", "Segoe UI Variable Text", sans-serif'
+    : sc.rtl
+      ? '"Segoe UI", "Tahoma", "Arial", sans-serif'
+      : '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
+  measureCtx.font = `600 ${fontSize}px ${fam}`;
   return Math.min(cap, measureCtx.measureText(t).width);
 }
 function renderCompact() {
@@ -325,10 +341,21 @@ function renderCompact() {
   const lead = $("c-lead"), trail = $("c-trail");
   const mid = $("c-mid");
   const label = compactLabel();
-  if (p === "media" && lyricsCompactOn() && lyricLine(0)) setKaraoke(mid, label);
-  else mid.textContent = label;
+  const lyrActive = p === "media" && lyricsCompactOn() && !!lyricLine(0);
+  const sc = scriptInfo(label);
   mid.style.color = compactMedia() && !compactMedia().playing ? "var(--fg3)" : "";
-  mid.className = "c-mid" + (p === "game" && S.lol ? " lol k-" + lolTip().kind + (S._lolFlash > Date.now() ? " flash" : "") : "");
+  mid.className = "c-mid"
+    + (p === "game" && S.lol ? " lol k-" + lolTip().kind + (S._lolFlash > Date.now() ? " flash" : "") : "")
+    + (sc.rtl ? " rtl" : "") + (sc.cjk ? " cjk" : "");
+  mid.setAttribute("dir", sc.dir);
+  if (lyrActive) {
+    setKaraokeCompact(mid, label);
+    karaokeTick(mid);
+  } else {
+    mid.dataset.lyr = "";
+    mid.classList.remove("kar-pan");
+    if (mid.textContent !== label) mid.textContent = label;
+  }
   const cv = document.querySelector('[data-view="compact"]');
   cv.classList.toggle("dl", p === "download");
   if (p === "voice") {
@@ -585,37 +612,73 @@ function showOsd(data) {
 }
 listen("osd", (e) => showOsd(e.payload));
 
-/* ---------- paroles synchronisées ---------- */
-function isMusic(m) {
-  return m && m.duration > 30 && m.artist && !/zen|firefox|chrome|edge|opera|brave|twitch|youtube|discord/i.test((m.app || "") + " " + (m.id || ""));
+/* ---------- paroles synchronisées (universelles + LTR/RTL/CJK + auto-pan + vue complète Apple Music) ---------- */
+const RE_RTL = /[\u0590-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const RE_CJK = /[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]/;
+function scriptInfo(text) {
+  if (!text) return { rtl: false, cjk: false, dir: "ltr" };
+  const rtl = RE_RTL.test(text);
+  const cjk = RE_CJK.test(text);
+  return { rtl, cjk, dir: rtl ? "rtl" : "ltr" };
 }
+
+function isMusic(m) {
+  if (!m || !m.title) return false;
+  const dur = m.duration || 0;
+  if (dur < 25 || dur > 1500) return false; // exclut les courts extraits et les longs podcasts/VOD (> 25 min)
+  const src = ((m.app || "") + " " + (m.id || "")).toLowerCase();
+  if (/twitch|discord|teams|zoom|meet\.google|obs/.test(src)) return false;
+  const dedicated = /spotify|spotifast|apple music|applemusic|cider|itunes|deezer|tidal|qobuz|youtube music|ytmdesktop|pear-desktop|soundcloud|amazon music|plexamp|foobar|musicbee|aimp|winamp|ma musique|zunemusic|lecteur multim/.test(src);
+  if (dedicated) return true;
+  // Navigateurs (YouTube Music, Spotify Web, SoundCloud, Deezer Web, Apple Music Web, clips musicaux YouTube…) :
+  // on accepte dès que la durée correspond à un morceau (35 s – 15 min) et qu'il y a un artiste, un album ou « Artiste - Titre »
+  if (dur < 35 || dur > 900) return false;
+  return !!(m.artist || m.album || /\s[-–—]\s/.test(m.title));
+}
+
 function maybeFetchLyrics() {
   const m = S.media;
-  if (!isMusic(m) || !m.title) { if (S.lyrics.key) S.lyrics = { key: null, lines: null }; return; }
-  const key = m.artist + "|" + m.title;
+  if (!isMusic(m) || !m.title) {
+    if (S.lyrics.key) { S.lyrics = { key: null, lines: null, synced: true, source: "", maxW: 0 }; S.lyFull = false; }
+    return;
+  }
+  const key = (m.artist || "") + "|" + m.title;
   if (key === S.lyrics.key) return;
-  S.lyrics = { key, lines: null, maxW: 0 };
+  S.lyrics = { key, lines: null, synced: true, source: "", maxW: 0 };
   S._lyIdx = null;
+  S._lyFullKey = "";
   invoke("lyrics", { artist: m.artist || "", title: m.title, album: m.album || "", duration: m.duration || 0 })
-    .then((lines) => {
+    .then((res) => {
       if (S.lyrics.key !== key) return;
+      const lines = Array.isArray(res) ? res : (res && Array.isArray(res.lines) ? res.lines : null);
+      const synced = Array.isArray(res) ? true : !!(res && res.synced);
+      const source = (res && res.source) || "";
       S.lyrics.lines = lines && lines.length ? lines : null;
+      S.lyrics.synced = synced;
+      S.lyrics.source = source;
+      if (!S.lyrics.lines) S.lyFull = false;
       render();
     })
     .catch(() => {});
 }
 function lyricsOn() {
-  return hasMedia() && !!S.lyrics.lines && S.lyrics.key === S.media.artist + "|" + S.media.title;
+  return hasMedia() && !!S.lyrics.lines && S.lyrics.key === (S.media.artist || "") + "|" + S.media.title;
 }
 function lyricsCompactOn() {
-  return S.lyricsCompact && lyricsOn() && S.media.playing;
+  return S.lyricsCompact && lyricsOn() && S.lyrics.synced && S.media.playing;
 }
 function lyricsMaxW() {
-  if (!S.lyrics.maxW) S.lyrics.maxW = Math.max(0, ...S.lyrics.lines.map((l) => textWidth(l.text, 250)));
-  return S.lyrics.maxW;
+  if (!S.lyrics.maxW && S.lyrics.lines) {
+    const widths = S.lyrics.lines.map((l) => textWidth(l.text, 340, 12.5)).sort((a, b) => a - b);
+    // 85e percentile pour une pilule élégante sans élargissement abusif sur une seule phrase géante
+    const p85 = widths[Math.min(widths.length - 1, Math.floor(widths.length * 0.85))] || 0;
+    S.lyrics.maxW = Math.min(340, Math.max(180, p85));
+  }
+  return S.lyrics.maxW || 0;
 }
 function lyricIndex() {
-  const lines = S.lyrics.lines, p = mediaPos(S.media) + 0.25;
+  if (!S.lyrics.synced || !S.lyrics.lines) return 0;
+  const lines = S.lyrics.lines, p = mediaPos(S.media) + 0.22;
   let i = -1;
   for (let k = 0; k < lines.length && lines[k].t <= p; k++) i = k;
   return i;
@@ -623,50 +686,229 @@ function lyricIndex() {
 /* Ligne actuelle (off = 0) ou suivante non vide (off = 1) */
 function lyricLine(off) {
   if (!lyricsOn()) return "";
-  const lines = S.lyrics.lines, i = lyricIndex();
+  const lines = S.lyrics.lines;
+  if (!S.lyrics.synced) return off === 0 ? (lines[0] ? lines[0].text : "") : (lines[1] ? lines[1].text : "");
+  const i = lyricIndex();
   if (off === 0) return i >= 0 ? lines[i].text || "♪" : "";
   for (let k = i + 1; k < lines.length; k++) if (lines[k].text) return lines[k].text;
   return "";
 }
-/* Avancement du chant dans la ligne en cours (0 → 1). Les paroles LRCLIB ne sont datées qu'à la ligne :
-   on estime la durée chantée d'après la longueur de la ligne (≈ 75 ms par lettre), sans dépasser la
-   ligne suivante, pour que la surbrillance suive la voix plutôt que le silence qui suit. */
+/* Durée vocale estimée selon l'écriture : 1 kanji/kana CJK ≈ 205 ms, arabe ≈ 95 ms, latin ≈ 72 ms */
+function weightedVocalSeconds(text) {
+  let sec = 0.35;
+  for (const ch of text) {
+    if (RE_CJK.test(ch)) sec += 0.205;
+    else if (RE_RTL.test(ch)) sec += 0.095;
+    else if (ch === " ") sec += 0.03;
+    else sec += 0.072;
+  }
+  return Math.max(1.15, sec);
+}
 function lyricProgress() {
+  if (!S.lyrics.synced) return 1;
   const lines = S.lyrics.lines, i = lyricIndex();
   if (i < 0 || !lines[i].text) return 0;
-  const t0 = lines[i].t, pos = mediaPos(S.media) + 0.25;
+  const t0 = lines[i].t, pos = mediaPos(S.media) + 0.22;
   let t1 = Infinity;
   for (let k = i + 1; k < lines.length; k++) if (lines[k].t > t0) { t1 = lines[k].t; break; }
-  const sung = Math.min((t1 - t0) * 0.92, Math.max(1.2, lines[i].text.length * 0.075 + 0.4));
-  return Math.max(0, Math.min(1, (pos - t0) / sung));
+  const gap = isFinite(t1) ? (t1 - t0) : 6.0;
+  const sung = Math.min(gap * 0.94, weightedVocalSeconds(lines[i].text));
+  return Math.max(0, Math.min(1, (pos - t0) / Math.max(0.4, sung)));
 }
-/* Ligne de paroles « karaoké » : la partie déjà chantée s'allume progressivement (dégradé animé). */
-function setKaraoke(el, text) {
-  const k = el.firstElementChild;
-  if (k && k.classList.contains("kar") && k.textContent === text) return;
-  if (text === "♪") { el.textContent = text; return; }
-  el.innerHTML = `<span class="kar">${esc(text)}</span>`;
-  el.firstElementChild.style.setProperty("--kp", "0%");
+
+/* Découpe équilibrée en 1 ou 2 lignes naturelles (espaces pour latin/arabe, frontières propres pour CJK) */
+function splitBalancedLines(text, maxPx) {
+  if (textWidth(text, 9999, 13.5) <= maxPx) return [text];
+  const sc = scriptInfo(text);
+  const chars = [...text];
+  // Cherche le point de coupure le plus proche du milieu visuel
+  let bestIdx = -1, bestDiff = Infinity;
+  const halfW = textWidth(text, 9999, 13.5) / 2;
+  let acc = "";
+  for (let i = 1; i < chars.length - 1; i++) {
+    acc += chars[i - 1];
+    const isBreak = sc.cjk
+      ? (i >= 4 && i <= chars.length - 4 && (/[\s、。！？・，,.]/.test(chars[i]) || !/[ーっゃゅょッャュョ]/.test(chars[i])))
+      : (chars[i] === " ");
+    if (!isBreak) continue;
+    const w = textWidth(acc, 9999, 13.5);
+    const diff = Math.abs(w - halfW);
+    if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+  }
+  if (bestIdx <= 0) bestIdx = Math.floor(chars.length / 2);
+  const a = chars.slice(0, bestIdx).join("").trim();
+  const b = chars.slice(bestIdx).join("").trim();
+  if (!a || !b) return [text];
+  return [a, b];
 }
+
+/* Karaoké compact (double-couche mask-image : ligatures arabes 100 % préservées + auto-pan fluide si long) */
+function setKaraokeCompact(el, text) {
+  if (el.dataset.lyr === text && el.querySelector(".kar-track")) return;
+  el.dataset.lyr = text;
+  const sc = scriptInfo(text);
+  el.setAttribute("dir", sc.dir);
+  if (text === "♪") {
+    el.classList.remove("kar-pan");
+    el.textContent = text;
+    return;
+  }
+  el.innerHTML = `<span class="kar-track"><span class="kar-line" dir="${sc.dir}"><span class="kar-base">${esc(text)}</span><span class="kar-lit" aria-hidden="true">${esc(text)}</span></span></span>`;
+  // Mesure le débordement réel pour activer l'auto-pan sans coupure « … »
+  const track = el.firstElementChild;
+  const over = Math.max(0, Math.ceil(track.scrollWidth - el.clientWidth));
+  el.dataset.over = String(over);
+  el.classList.toggle("kar-pan", over > 4);
+  track.style.transform = "translateX(0px)";
+}
+
+/* Karaoké vue étendue (1 ou 2 lignes équilibrées : ligne 1 s'allume puis ligne 2, style Apple Music) */
+function setKaraokeExpanded(el, text) {
+  if (el.dataset.lyr === text) return;
+  el.dataset.lyr = text;
+  const sc = scriptInfo(text);
+  el.setAttribute("dir", sc.dir);
+  el.className = "ly-cur" + (sc.rtl ? " rtl" : "") + (sc.cjk ? " cjk" : "");
+  if (text === "♪" || !S.lyrics.synced) {
+    el.textContent = text;
+    return;
+  }
+  const parts = splitBalancedLines(text, 386);
+  const totalLen = parts.reduce((s, p) => s + Math.max(1, [...p].length), 0);
+  let cursor = 0;
+  const spans = parts.map((part) => {
+    const start = cursor / totalLen;
+    cursor += Math.max(1, [...part].length);
+    const end = cursor / totalLen;
+    return `<span class="kar-line" dir="${sc.dir}" data-s="${start.toFixed(3)}" data-e="${end.toFixed(3)}"><span class="kar-base">${esc(part)}</span><span class="kar-lit" aria-hidden="true">${esc(part)}</span></span>`;
+  }).join("");
+  el.innerHTML = `<div class="kar-block${sc.rtl ? " rtl" : ""}">${spans}</div>`;
+}
+
+function applyKarClip(lit, rtl, frac) {
+  if (!lit) return;
+  const rem = ((1 - Math.max(0, Math.min(1, frac))) * 100).toFixed(1);
+  lit.style.clipPath = rtl ? `inset(0 0 0 ${rem}%)` : `inset(0 ${rem}% 0 0)`;
+}
+
 function karaokeTick(el) {
-  const k = el && el.firstElementChild;
-  if (!k || !k.classList.contains("kar")) return;
-  // la bordure douce du dégradé (14 %) doit sortir entièrement à la fin
-  k.style.setProperty("--kp", (lyricProgress() * 114).toFixed(1) + "%");
+  if (!el) return;
+  const p = lyricProgress();
+  // Mode compact avec auto-pan (ciseaux GPU purs, zéro fuite Skia)
+  const track = el.querySelector(":scope > .kar-track");
+  if (track) {
+    const rtl = el.getAttribute("dir") === "rtl";
+    applyKarClip(track.querySelector(".kar-lit"), rtl, p);
+    let over = +(el.dataset.over || 0);
+    if (!over && el.clientWidth > 0) {
+      over = Math.max(0, Math.ceil(track.scrollWidth - el.clientWidth));
+      el.dataset.over = String(over);
+      el.classList.toggle("kar-pan", over > 4);
+    }
+    if (over > 4) {
+      const pan = Math.max(0, Math.min(1, (p - 0.14) / 0.72));
+      const dirSign = rtl ? 1 : -1;
+      track.style.transform = `translateX(${(dirSign * pan * over).toFixed(1)}px)`;
+    }
+    return;
+  }
+  // Mode étendu (1 ou 2 lignes séquentielles)
+  const lines = el.querySelectorAll(".kar-line");
+  for (const ln of lines) {
+    const s = +(ln.dataset.s || 0), e = +(ln.dataset.e || 1);
+    const lp = Math.max(0, Math.min(1, (p - s) / Math.max(0.01, e - s)));
+    applyKarClip(ln.querySelector(".kar-lit"), ln.getAttribute("dir") === "rtl", lp);
+  }
 }
+
 function updateLyric(force) {
   if (!lyricsOn()) return;
   const i = lyricIndex();
   karaokeTick($("ly-cur"));
+  if (S.lyFull) renderFullLyrics(false);
   if (i === S._lyIdx && !force) return;
   const changed = i !== S._lyIdx;
   S._lyIdx = i;
-  const cur = i >= 0 ? S.lyrics.lines[i].text || "♪" : "♪";
-  if (cur === "♪") $("ly-cur").textContent = cur;
-  else { setKaraoke($("ly-cur"), cur); karaokeTick($("ly-cur")); }
-  $("ly-nxt").textContent = lyricLine(1);
-  if (changed && !force) { const b = $("x-lyric"); b.classList.remove("swap"); void b.offsetWidth; b.classList.add("swap"); }
+  const cur = !S.lyrics.synced
+    ? (S.lyrics.lines[0] ? S.lyrics.lines[0].text : "♪")
+    : (i >= 0 ? S.lyrics.lines[i].text || "♪" : "♪");
+  setKaraokeExpanded($("ly-cur"), cur);
+  karaokeTick($("ly-cur"));
+  const nxt = lyricLine(1);
+  const nxtEl = $("ly-nxt");
+  const nsc = scriptInfo(nxt);
+  nxtEl.setAttribute("dir", nsc.dir);
+  nxtEl.className = "ly-nxt" + (nsc.rtl ? " rtl" : "") + (nsc.cjk ? " cjk" : "");
+  nxtEl.textContent = nxt;
+  if (changed && !force && S.lyrics.synced) {
+    const b = $("x-lyric");
+    b.classList.remove("swap"); void b.offsetWidth; b.classList.add("swap");
+  }
 }
+
+/* ---------- vue paroles complètes style Apple Music (clic sur .x-lyric) ---------- */
+function renderFullLyrics(force) {
+  if (!S.lyFull || !lyricsOn()) return;
+  const m = S.media;
+  const art = $("lyf-art");
+  if (m && m.art) { if (art.getAttribute("src") !== m.art) art.src = m.art; }
+  else art.removeAttribute("src");
+  $("lyf-title").textContent = (m && m.title) || "";
+  $("lyf-artist").textContent = (m && (m.artist || m.album)) || "";
+  $("lyf-src").textContent = S.lyrics.synced ? (S.lyrics.source === "netease" ? "NetEase" : "LRCLIB") : "Texte";
+
+  const list = $("lyf-list");
+  const lines = S.lyrics.lines || [];
+  const k = S.lyrics.key + "|" + lines.length + "|" + (S.lyrics.synced ? 1 : 0);
+  if (S._lyFullKey !== k || force) {
+    S._lyFullKey = k;
+    S._lyFullCur = -2;
+    list.innerHTML = lines.map((ln, idx) => {
+      const txt = ln.text || "♪";
+      const sc = scriptInfo(txt);
+      const cls = "lyf-ln" + (sc.rtl ? " rtl" : "") + (sc.cjk ? " cjk" : "") + (S.lyrics.synced ? "" : " plain");
+      return `<div class="${cls}" dir="${sc.dir}" data-i="${idx}" data-t="${ln.t.toFixed(2)}">${esc(txt)}</div>`;
+    }).join("");
+  }
+  if (!S.lyrics.synced) return;
+  const cur = lyricIndex();
+  if (cur === S._lyFullCur) return;
+  S._lyFullCur = cur;
+  const kids = list.children;
+  for (let idx = 0; idx < kids.length; idx++) {
+    const el = kids[idx];
+    const dist = Math.abs(idx - cur);
+    el.classList.toggle("cur", idx === cur);
+    el.classList.toggle("far", dist >= 2);
+  }
+  if (cur >= 0 && kids[cur]) {
+    kids[cur].scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+}
+$("x-lyric").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (!lyricsOn()) return;
+  S.lyFull = true;
+  render();
+  renderFullLyrics(true);
+});
+$("lyf-close").addEventListener("click", (e) => {
+  e.stopPropagation();
+  S.lyFull = false;
+  S.xMinH = 0;
+  render();
+});
+$("lyf-list").addEventListener("click", (e) => {
+  const ln = e.target.closest(".lyf-ln");
+  if (!ln || !S.lyrics.synced || !S.media) return;
+  const sec = parseFloat(ln.dataset.t);
+  if (!isFinite(sec)) return;
+  S.media.position = sec;
+  S.media._at = Date.now();
+  invoke("media_seek", { id: S.media.id, seconds: sec }).catch(() => {});
+  updateProgress();
+  updateLyric(true);
+});
 
 /* ---------- gestes sur la musique (vue étendue) ---------- */
 const xTop = document.querySelector(".x-top");
@@ -955,6 +1197,8 @@ function muPlay(i, shuffle = false) {
   if (!list.length) return;
   if (shuffle) i = Math.floor(Math.random() * list.length);
   S.mu.now = list[i].id;
+  S.mediaSel = "wowisland:local";
+  S.selPlayingAt = Date.now();
   muRender();
   invoke("music_play", { ids: list.map((t) => t.id), start: i, shuffle }).catch((err) =>
     pushTransient("alert", { app: "Ma musique", title: list[i].title, body: String(err), svg: `<div style="width:26px;color:#ff6b8b">${I.music}</div>` }, 5000));
@@ -1213,8 +1457,27 @@ function grParseT(s) {
 const GR_MIX_N = [10, 25, 50, 100];
 function grEff() {
   const d = S.gr.info;
+  // vidéo ouverte depuis une playlist : « Toute la playlist » télécharge la playlist entière
+  if (d && d.list && S.gr.listAll)
+    return { ...d, url: d.list.url, title: d.list.title || d.title, author: d.list.author || d.author, playlist: d.list.count, videos: [], gif: false, is_gif: false, subs: null, live: false, duration: null };
   if (!d || !d.mix || !S.gr.mixN) return d;
-  return { ...d, url: d.mix.url, title: d.mix.title, playlist: S.gr.mixN, limit: S.gr.mixN, videos: [], gif: false, is_gif: false, subs: null, live: false, duration: null };
+  // le mix lu à l'analyse peut être plus court que N : on prend ce qu'il y a
+  const L = (d.mix.entries || []).length, n = L ? Math.min(S.gr.mixN, L) : S.gr.mixN;
+  return { ...d, url: d.mix.url, title: d.mix.title, playlist: n, limit: n, videos: [], gif: false, is_gif: false, subs: null, live: false, duration: null };
+}
+/* Choix « N titres » : ceux de GR_MIX_N que la liste du mix permet, plus « tous » s'il en a moins de 100 */
+function grMixNs(d0) {
+  const L = ((d0.mix && d0.mix.entries) || []).length;
+  if (!L) return GR_MIX_N;
+  const ns = GR_MIX_N.filter((n) => n < L);
+  return L <= GR_MIX_N[GR_MIX_N.length - 1] ? ns.concat(L) : ns.concat(GR_MIX_N[GR_MIX_N.length - 1]);
+}
+/* Infobulle : les titres qui seront pris, dans l'ordre (▶ = celui qu'on regarde) */
+function grMixTip(d0, n) {
+  const e = (d0.mix && d0.mix.entries) || [];
+  const m = Math.min(n, e.length), k = Math.min(m, 30);
+  if (!k) return "";
+  return e.slice(0, k).map((x, i) => `${String(i + 1).padStart(2, "0")}. ${x.id === d0.mix.cur ? "▶ " : ""}${x.title || x.id}`).join("\n") + (m > k ? "\n…" : "");
 }
 function grCanCut() {
   const d = grEff();
@@ -1256,7 +1519,7 @@ function grSize() {
 function grCardH() {
   const d = S.gr.info;
   if (!d) return 0;
-  return 63 + (d.mix ? 8 + 28 : 0) + 8 + 30 + 8 + 28 + (S.gr.cut && grCanCut() ? 8 + 28 : 0) + 10 + 34;
+  return 63 + (d.mix || d.list ? 8 + 28 : 0) + 8 + 30 + 8 + 28 + (S.gr.cut && grCanCut() ? 8 + 28 : 0) + 10 + 34;
 }
 function grPanelHeight() {
   const g = S.gr, st = g.status;
@@ -1295,7 +1558,8 @@ function grCardHTML() {
   } else if (g.kind === "audio" && d.music) {
     opts = `<span class="gr-note">Chaque titre est retrouvé sur <b>YouTube</b> → MP3 avec la pochette et les infos</span>`;
   } else if (g.kind === "audio") {
-    opts = `<span class="gr-note">MP3, meilleure qualité, avec la pochette${d.limit ? ` · les <b>${d.limit} premiers</b> du mix` : d.playlist ? " · toute la playlist" : ""}</span>`;
+    const tip = d.limit ? grMixTip(d0, d.limit) : "";
+    opts = `<span class="gr-note"${tip ? ` title="${esc(tip)}"` : ""}>MP3, meilleure qualité, avec la pochette${d.limit ? ` · les <b>${d.limit} premiers</b> du mix` : d.playlist ? " · toute la playlist" : ""}</span>`;
   } else if (g.kind === "gif") {
     opts = `<span class="gr-note">GIF animé sans le son, 480 px, 15 images/s${d.duration > GR_GIF_MAX ? ` · <b>${GR_GIF_MAX} s max</b> : coupe un extrait` : ""}</span>`;
   } else {
@@ -1307,9 +1571,16 @@ function grCardHTML() {
       à <input class="gr-time" data-t="b" value="${esc(g.b)}" placeholder="${fmtTime(d.duration)}" spellcheck="false"><span id="gr-cuterr" class="gr-cuterr">${esc(g.cutErr || "")}</span></div>` : "";
   const size = grSize();
   const go = d.live ? "Enregistrer le live" : d.limit ? `Télécharger ${d.limit} titres du mix` : d.playlist ? `Télécharger les ${d.playlist}` : d.music && d.count > 1 ? `Télécharger les ${d.count} titres` : g.kind === "gif" ? "Créer le GIF" : "Télécharger";
+  // titres pris depuis le 1er du mix, dans l'ordre ; sans les cookies du navigateur, YouTube donne une liste anonyme
+  const mixTip = d0.mix ? "Playlist créée par YouTube : les titres sont pris dans l'ordre, depuis le 1er du mix"
+    + (d0.mix.cookies ? "" : " · Sans les cookies du navigateur (Réglages), la liste peut différer un peu de celle de YouTube") : "";
   const mixRow = d0.mix
-    ? `<div class="gr-row gr-opts gr-mixrow"><span class="gr-mixl" title="Playlist créée par YouTube à partir de ce titre">${I.shuffle}Mix</span>${(d0.playlist ? [] : [0]).concat(GR_MIX_N)
-      .map((n) => `<button class="gr-chip${g.mixN === n ? " on" : ""}" data-gr="mix" data-n="${n}" title="${n ? `Les ${n} premiers titres du mix` : "Seulement ce titre"}">${n ? n + (n === 10 ? " titres" : "") : "Ce titre"}</button>`).join("")}</div>`
+    ? `<div class="gr-row gr-opts gr-mixrow"><span class="gr-mixl" title="${esc(mixTip)}">${I.shuffle}Mix</span>${(d0.playlist ? [] : [0]).concat(grMixNs(d0))
+      .map((n) => { const tip = n ? grMixTip(d0, n) : ""; return `<button class="gr-chip${g.mixN === n ? " on" : ""}" data-gr="mix" data-n="${n}" title="${n ? `Les ${n} premiers titres du mix` + (tip ? ` · \n${esc(tip)}` : "") : "Seulement ce titre"}">${n ? n + (n === 10 ? " titres" : "") : "Ce titre"}</button>`; }).join("")}</div>`
+    : d0.list
+    ? `<div class="gr-row gr-opts gr-mixrow"><span class="gr-mixl" title="${esc(d0.list.title || "")}">${I.list}Playlist</span>`
+      + `<button class="gr-chip${g.listAll ? "" : " on"}" data-gr="list" data-n="0" title="Seulement cette vidéo">Ce titre</button>`
+      + `<button class="gr-chip${g.listAll ? " on" : ""}" data-gr="list" data-n="1" title="${esc(d0.list.title || "")}">Toute la playlist<span>${d0.list.count}</span></button></div>`
     : "";
   return `<div class="gr-card">
     <div class="gr-top">${th}<div class="gr-meta"><b>${esc(d.title || "Sans titre")}</b><span>${meta}</span></div></div>
@@ -1403,6 +1674,8 @@ function grPlayItem(id, i) {
       S.mu.loaded = false;
       j.in_music = true;
       const start = Math.max(0, r.ids.findIndex((x) => x.split(/[\\/]/).pop() === name));
+      S.mediaSel = "wowisland:local";
+      S.selPlayingAt = Date.now();
       return invoke("music_play", { ids: r.ids, start, shuffle: false });
     })
     .catch((e) => { g.likeMsg = { id, text: "Ma musique : " + e }; })
@@ -1479,7 +1752,7 @@ function grRender() {
   } else if (g.info) {
     body = grCardHTML();
     // les champs de l'extrait ne sont pas redessinés pendant qu'on tape
-    key = ["card", g.info.url, g.kind, g.fmt, g.cut].join("|");
+    key = ["card", g.info.url, g.kind, g.fmt, g.cut, g.mixN, g.listAll].join("|");
   } else if (!g.jobs.length) {
     body = `<div class="gr-help">Vidéo, MP3, GIF ou playlist : YouTube, TikTok, Instagram, X, Reddit, Twitch… et 1 800 autres sites.<br><span>Spotify et Deezer : les titres sont retrouvés sur YouTube. Pas Netflix, Disney+… (DRM).</span></div>`;
     key = "help";
@@ -1522,7 +1795,9 @@ function grProbe(url) {
       g.info = d; g.fmt = d.videos && d.videos[0] ? d.videos[0].h : 0;
       if (d.is_gif) g.kind = "gif";
       // lien vers un mix seul : 25 titres par défaut ; vidéo dans un mix : ce titre seul par défaut
-      g.mixN = d.mix && d.playlist ? 25 : 0;
+      g.mixN = d.mix && d.playlist ? Math.min(25, (d.mix.entries || []).length || 25) : 0;
+      // lien d'une vidéo dans une playlist : toute la playlist par défaut (« Ce titre » à côté)
+      g.listAll = !!d.list;
       if (g.mixN) g.kind = "audio";
     })
     .catch((e) => { if (seq === grProbeSeq) g.err = String(e); })
@@ -1665,7 +1940,11 @@ function grMusic(id) {
   invoke("grab_music_add", { id })
     .then((r) => {
       S.mu.loaded = false; // la liste sera relue à la prochaine ouverture
-      if (j.in_music) return invoke("music_play", { ids: r.ids, start: 0, shuffle: false });
+      if (j.in_music) {
+        S.mediaSel = "wowisland:local";
+        S.selPlayingAt = Date.now();
+        return invoke("music_play", { ids: r.ids, start: 0, shuffle: false });
+      }
       j.in_music = true;
       const inPanel = S.hover && S.gr.open;
       if (!inPanel)
@@ -1798,6 +2077,13 @@ $("x-grab").addEventListener("click", (e) => {
     g.mixN = +t.dataset.n;
     // un mix, c'est de la musique : MP3 par défaut en passant de « Ce titre » au mix
     if (g.mixN && (!prev || !["video", "audio"].includes(g.kind))) g.kind = "audio";
+    g.cut = false;
+    render();
+  }
+  else if (a === "list") {
+    g.listAll = t.dataset.n === "1";
+    // la playlist entière : pas de GIF / texte / extrait
+    if (g.listAll && !["video", "audio"].includes(g.kind)) g.kind = "video";
     g.cut = false;
     render();
   }
@@ -2040,7 +2326,10 @@ function renderExpanded() {
   x.classList.toggle("clipping", S.clipOpen && !S.cl.open && !S.gr.open);
   x.classList.toggle("clauding", S.cl.open && !S.gr.open);
   x.classList.toggle("grabbing", S.gr.open);
-  x.classList.toggle("musicing", S.mu.open && !S.gr.open && !S.cl.open);
+  x.classList.toggle("musicing", S.mu.open && !S.gr.open && !S.cl.open && !S.lyFull);
+  x.classList.toggle("lyricing", S.lyFull && lyricsOn());
+  if (S.lyFull && !lyricsOn()) S.lyFull = false;
+  if (S.lyFull) renderFullLyrics(false);
   document.querySelector('[data-tool="music"]').classList.toggle("mu-on", S.mu.open);
   if (S.mu.open) muRender();
   renderToolButtons();
@@ -2355,6 +2644,7 @@ function setHover(inside) {
       S.cl.open = false;
       S.gr.open = false;
       S.mu.open = false;
+      S.lyFull = false;
       S.picking = false;
       S.mixerOpen = false;
       S.notifOpen = false;
@@ -2545,12 +2835,23 @@ listen("media", (e) => {
 const ARTS = {}; // id → { key, art, loading }
 function attachArt(m) {
   if (m.art !== undefined) return; // démo : pochette fournie directement
+  if (!m.art_key) {
+    delete ARTS[m.id];
+    m.art = null;
+    return;
+  }
   const c = ARTS[m.id];
   m.art = c && c.art ? c.art : null; // l'ancienne pochette reste le temps de charger la nouvelle
-  if (!m.art_key || (c && (c.key === m.art_key || c.loading === m.art_key))) return;
+  if (c && (c.key === m.art_key || c.loading === m.art_key)) return;
   ARTS[m.id] = { ...(c || {}), loading: m.art_key };
   invoke("media_art", { id: m.id }).then((r) => {
-    if (!r) return;
+    if (!r) {
+      delete ARTS[m.id];
+      for (const x of S.medias) if (x.id === m.id) x.art = null;
+      applyMedias();
+      render();
+      return;
+    }
     ARTS[m.id] = { key: r.key, art: r.art };
     for (const x of S.medias) if (x.id === m.id) x.art = r.art;
     applyMedias();
@@ -2583,6 +2884,7 @@ function applyMedias() {
   S.media2 = (main && playing.find((m) => m !== main)) || null;
   if (main && main.playing) S.lastPlayingAt = now;
   if (main && main.art && main.art !== S.accentArt) computeAccent(main.art);
+  else if (main && !main.art && S.accentArt) { S.accentArt = null; }
   maybeFetchLyrics();
 }
 
@@ -3127,17 +3429,25 @@ setInterval(() => {
 }, 1000);
 
 setInterval(() => {
-  if (S.view === "expanded") { updateProgress(); updateLyric(); }
-  else if (S.view === "compact" && lyricsCompactOn() && activities()[0] === "media") {
+  if (document.hidden || (S.fullscreen && S.hideFs)) return;
+  if (S.view === "expanded") {
+    if (S.media && S.media.playing) { updateProgress(); updateLyric(); }
+  } else if (S.view === "compact" && S.media && S.media.playing && lyricsCompactOn() && activities()[0] === "media") {
     const mid = $("c-mid"), label = compactLabel();
-    if (mid.textContent !== label) {
-      if (lyricLine(0)) setKaraoke(mid, label);
-      else mid.textContent = label;
-      mid.classList.remove("lyr"); void mid.offsetWidth; mid.classList.add("lyr");
+    const curLyr = lyricLine(0);
+    if (curLyr) {
+      if (mid.dataset.lyr !== label) {
+        setKaraokeCompact(mid, label);
+        mid.classList.remove("lyr"); void mid.offsetWidth; mid.classList.add("lyr");
+      }
+      karaokeTick(mid);
+    } else if (mid.textContent !== label) {
+      mid.dataset.lyr = "";
+      mid.classList.remove("kar-pan");
+      mid.textContent = label;
     }
-    karaokeTick(mid);
   }
-}, 200);
+}, 125);
 
 function chime() {
   try {
@@ -3154,6 +3464,7 @@ function chime() {
       o.start(t);
       o.stop(t + 1);
     });
+    setTimeout(() => ctx.close().catch(() => {}), 1500);
   } catch {}
 }
 
@@ -3338,11 +3649,11 @@ function updateAction(a) {
     fillUpdate(d);
     scheduleEnd(it.ms);
     render();
-    invoke("update_install").catch((err) => updateProgress({ state: "error", pct: 0, msg: String(err) }));
+    invoke("update_install").catch((err) => updateDlProgress({ state: "error", pct: 0, msg: String(err) }));
   }
 }
 
-function updateProgress(p) {
+function updateDlProgress(p) {
   const it = updateItem();
   if (!it) return;
   Object.assign(it.data, p);
@@ -3355,7 +3666,7 @@ function updateProgress(p) {
 }
 
 listen("update", (e) => showUpdate(e.payload));
-listen("update-progress", (e) => updateProgress(e.payload || {}));
+listen("update-progress", (e) => updateDlProgress(e.payload || {}));
 
 invoke("update_pending").then((p) => {
   if (!p) return;
@@ -3363,10 +3674,10 @@ invoke("update_pending").then((p) => {
     pushTransient("alert", {
       app: "WowIsland",
       title: `Mis à jour en version ${p.version}`,
-      body: "Clique pour voir les nouveautés.",
+      body: "Clique pour lire le message et les nouveautés.",
       svg: `<div class="up-ic" style="width:30px;height:30px;border-radius:9px">${I.check}</div>`,
       onClick: () => invoke("open_url", { url: `https://github.com/Belius303/wowisland/releases/tag/v${p.version}` }),
-    }, 7000);
+    }, 12000);
   }
   if (p.update) showUpdate(p.update);
 }).catch(() => {});
@@ -3377,6 +3688,68 @@ listen("lol", (e) => applyLol(e.payload));
 invoke("lol_state").then(applyLol).catch(() => {});
 invoke("game_state").then(applyGame).catch(() => {});
 window.addEventListener("resize", reportRects);
+
+/* ============================================================
+   Animateur synchronisé basse fréquence (10 FPS au lieu de 164 Hz)
+   Remplace les animations CSS infinite pour éviter les réveils
+   DirectComposition/cc::AnimationHost à chaque VSync (164 FPS).
+   S'arrête complètement (0 timer, 0 frame GPU) en pause ou au repos.
+   ============================================================ */
+let _animTimer = 0;
+let _animPhase = 0;
+let _spinDeg = 0;
+const _EQ_F = [1.35, 1.88, 1.15, 1.64, 1.26];
+const _EQ_P = [0.0, 1.1, 2.3, 0.7, 3.1];
+
+function _hasActiveLowHz() {
+  if (document.hidden || S.view === "hidden" || (S.fullscreen && S.hideFs)) return false;
+  if (document.querySelector(".view.active .eq:not(.paused)")) return true;
+  if (bubble.classList.contains("show") && bubble.querySelector(".bubble-inner img:not(.paused)")) return true;
+  if (document.querySelector(".view.active .g-live svg")) return true;
+  return false;
+}
+
+function _stepLowHz() {
+  if (!_hasActiveLowHz()) {
+    clearInterval(_animTimer);
+    _animTimer = 0;
+    return;
+  }
+  _animPhase += 0.36;
+  const eqs = document.querySelectorAll(".view.active .eq:not(.paused)");
+  for (const eq of eqs) {
+    const bars = eq.children;
+    for (let i = 0; i < bars.length; i++) {
+      const v = 0.22 + 0.78 * Math.abs(Math.sin(_animPhase * _EQ_F[i % 5] + _EQ_P[i % 5]));
+      bars[i].style.transform = `scaleY(${v.toFixed(2)})`;
+    }
+  }
+  if (bubble.classList.contains("show")) {
+    const img = bubble.querySelector(".bubble-inner img:not(.paused)");
+    if (img) {
+      _spinDeg = (_spinDeg + 4.5) % 360; // 45°/s = 1 tour / 8 s
+      img.style.transform = `rotate(${_spinDeg.toFixed(1)}deg)`;
+    }
+  }
+  const gl = document.querySelector(".view.active .g-live svg");
+  if (gl && ((_animPhase * 10) | 0) % 5 === 0) {
+    gl.style.opacity = Math.sin(_animPhase * 0.5) > 0 ? "1" : "0.55";
+  }
+}
+
+function syncLowHzAnims() {
+  if (_hasActiveLowHz()) {
+    if (!_animTimer) {
+      _stepLowHz();
+      _animTimer = setInterval(_stepLowHz, 100); // 10 FPS synchronisés
+    }
+  } else if (_animTimer) {
+    clearInterval(_animTimer);
+    _animTimer = 0;
+  }
+}
+document.addEventListener("visibilitychange", syncLowHzAnims);
+syncLowHzAnims();
 
 // Mode démo dans un navigateur classique (sans Tauri) : ?demo
 if (!T || location.search.includes("demo")) window.__demo = true;

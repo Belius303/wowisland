@@ -67,6 +67,32 @@ pub struct Config {
     pub update_check: bool,
     /// Jour (AAAA-MM-JJ) de la dernière vérification réussie.
     pub update_last: String,
+    /// Barre des tâches WowIsland en bas de l'écran (désactivée par défaut).
+    pub bar: bool,
+    /// Masquer la barre des tâches de Windows quand celle de WowIsland est affichée.
+    pub bar_hide_native: bool,
+    /// Masquer automatiquement la barre (elle sort quand la souris touche le bas de l'écran).
+    pub bar_autohide: bool,
+    /// Fond de la barre : "blood" (noir et sang), "glass" (verre liquide), "frost" (verre dépoli) ou "dark" (sombre).
+    pub bar_style: String,
+    /// Taille de la barre : "s" (compacte), "m" (normale) ou "l" (grande, icônes façon dock).
+    pub bar_size: String,
+    /// Applis épinglées, dans l'ordre : exécutables, raccourcis (.lnk) ou applis du Store (« shell:AppsFolder\… »).
+    pub bar_pins: Vec<String>,
+    /// Les épingles de la barre de Windows ont déjà été reprises (une seule fois, ensuite c'est la nôtre).
+    pub bar_pins_imported: bool,
+    /// Épingles de la barre de Windows déjà vues ("lnk:nom.lnk" en minuscules, "app:famille!app") :
+    /// ce qui apparaît ensuite là-bas est ajouté à la barre, ce qui en disparaît en est retiré.
+    pub bar_native_seen: Vec<String>,
+    pub bar_native_synced: bool,
+    /// Widgets à gauche puis à droite de la barre, dans l'ordre (identifiants : "wow", "media", "sysmon"…).
+    pub bar_left: Vec<String>,
+    pub bar_right: Vec<String>,
+    /// État de la barre Windows (ABM_GETSTATE) avant qu'on la masque : remis à la sortie,
+    /// ou au lancement suivant si WowIsland s'est arrêté sans pouvoir le faire.
+    pub native_taskbar_saved: Option<u32>,
+    /// Préférences de la barre (disposition, apparence, widgets…) : objet JSON géré par l'interface.
+    pub bar_prefs: serde_json::Value,
 }
 
 impl Default for Config {
@@ -95,6 +121,19 @@ impl Default for Config {
             yt_cookies: String::new(),
             update_check: true,
             update_last: String::new(),
+            bar: false,
+            bar_hide_native: true,
+            bar_autohide: false,
+            bar_style: "blood".into(),
+            bar_size: "l".into(),
+            bar_pins: vec![],
+            bar_pins_imported: false,
+            bar_native_seen: vec![],
+            bar_native_synced: false,
+            bar_left: ["wow", "media"].map(String::from).to_vec(),
+            bar_right: ["sysmon", "claude", "phone", "tray", "quick", "clock"].map(String::from).to_vec(),
+            native_taskbar_saved: None,
+            bar_prefs: serde_json::Value::Null,
         }
     }
 }

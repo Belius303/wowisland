@@ -31,6 +31,29 @@ pub fn force_foreground(hwnd: HWND) {
     }
 }
 
+/// Donne à un autre processus le droit de passer au premier plan (menu d'une icône de notification…).
+/// La barre ne prend jamais le focus et le clic arrive dans le processus WebView2 : un simple
+/// `AllowSetForegroundWindow` échoue alors. On s'attache à la file d'entrée de la fenêtre active
+/// pour hériter de son droit, puis on active directement la fenêtre cible.
+pub fn grant_foreground(pid: u32, target: HWND) {
+    unsafe {
+        let fg = GetForegroundWindow();
+        let fg_tid = GetWindowThreadProcessId(fg, None);
+        let me = GetCurrentThreadId();
+        let attach = fg_tid != 0 && fg_tid != me;
+        if attach {
+            let _ = AttachThreadInput(me, fg_tid, true);
+        }
+        let _ = AllowSetForegroundWindow(pid);
+        if !target.is_invalid() {
+            let _ = SetForegroundWindow(target);
+        }
+        if attach {
+            let _ = AttachThreadInput(me, fg_tid, false);
+        }
+    }
+}
+
 /// Ouvre l'appli qui joue la musique : sa fenêtre si elle est déjà ouverte, sinon l'appli du Store.
 pub fn open_media_app(id: &str, app: &str) -> Result<(), String> {
     let stem = |s: &str| s.trim_end_matches(".exe").trim_end_matches(".EXE").rsplit(['\\', '!']).next().unwrap_or("").to_lowercase();

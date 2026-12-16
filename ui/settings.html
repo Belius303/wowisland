@@ -182,6 +182,7 @@
         <div class="grp">
           <button class="nav" data-go="general"><span class="ic" style="--c1:#98989f;--c2:#6c6c72"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="lbl">Général</span><span class="st" id="st-general"></span></button>
           <button class="nav" data-go="island"><span class="ic" style="--c1:#48484f;--c2:#1c1c20"><svg viewBox="0 0 24 24"><rect x="3.5" y="9" width="17" height="6" rx="3" fill="#fff" stroke="none"/></svg></span><span class="lbl">Boutons de l'île</span></button>
+          <button class="nav" data-go="taskbar"><span class="ic" style="--c1:#5cc8ff;--c2:#1a7fe8"><svg viewBox="0 0 24 24"><rect x="2.5" y="15" width="19" height="5.5" rx="2.2" fill="#fff" stroke="none"/><path d="M6 11.5 12 7l6 4.5"/></svg></span><span class="lbl">Barre des tâches</span><span class="st" id="st-bar"></span></button>
           <button class="nav" data-go="notifs"><span class="ic" style="--c1:#ff5f57;--c2:#e0352b"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg></span><span class="lbl">Notifications</span></button>
         </div>
         <div class="grp">
@@ -238,6 +239,18 @@
         <div class="row"><div><div class="t">Claude Code</div></div><label class="sw"><input type="checkbox" data-tool-k="claude"><span></span></label></div>
         <div class="row"><div><div class="t">Réglages</div><div class="d">Toujours affiché (sinon tu ne pourrais plus revenir ici depuis l'île).</div></div><label class="sw"><input type="checkbox" checked disabled><span></span></label></div>
       </div>
+    </section>
+
+    <!-- ======================= Barre des tâches ======================= -->
+    <section class="page" data-page="taskbar">
+      <div class="hero"><span class="ic big" style="--c1:#5cc8ff;--c2:#1a7fe8"><svg viewBox="0 0 24 24"><rect x="2.5" y="15" width="19" height="5.5" rx="2.2" fill="#fff" stroke="none"/><path d="M6 11.5 12 7l6 4.5"/></svg></span><div><h1>Barre des tâches</h1><p>Une barre en verre en bas de l'écran, à la place de celle de Windows.</p></div></div>
+      <div class="box">
+        <div class="row"><div><div class="t">Barre des tâches WowIsland</div><div class="d">Démarrer, recherche, tes applis, la musique, Claude, l'iPhone, le son et l'heure.</div></div><label class="sw"><input type="checkbox" data-k="bar"><span></span></label></div>
+        <div class="row"><div><div class="t">Masquer la barre de Windows</div><div class="d">Remise comme avant quand tu désactives la barre ou quittes WowIsland. Les icônes cachées des applis sont dans la flèche ⌃ de la barre WowIsland.</div></div><label class="sw"><input type="checkbox" data-k="bar_hide_native"><span></span></label></div>
+        <div class="row"><div><div class="t">Masquer automatiquement</div><div class="d">La barre se range et ressort quand la souris touche le bas de l'écran (comme celle de Windows).</div></div><label class="sw"><input type="checkbox" data-k="bar_autohide"><span></span></label></div>
+        <div class="row"><div><div class="t">Personnaliser la barre</div><div class="d">Disposition, widgets, verre liquide, couleurs, météo, heure… Aussi avec un clic droit sur la barre.</div></div><div class="end"><button class="btn primary" id="bar-custom">Paramètres de la barre</button></div></div>
+      </div>
+      <div class="tip">Glisse n'importe quel élément de la barre pour le déplacer · Survole une appli ouverte pour voir ses fenêtres · Clic molette : nouvelle fenêtre · Molette sur le son : volume</div>
     </section>
 
     <!-- ======================= Notifications ======================= -->
@@ -671,6 +684,9 @@
       $("block").value = (s.notif_blocklist || []).join("\n");
       $("claude-dir").value = s.claude_dir || "";
       $("yt-cookies").value = s.yt_cookies || "";
+      document.querySelectorAll("#bar-style [data-style]").forEach((b) => b.classList.toggle("on", b.dataset.style === (s.bar_style || "blood")));
+      document.querySelectorAll("#bar-size [data-size]").forEach((b) => b.classList.toggle("on", b.dataset.size === (s.bar_size || "l")));
+      $("st-bar").textContent = s.bar ? "✓" : "";
       const cur = s.lang || (window.I18N ? I18N.lang : "fr");
       document.querySelectorAll("#lang [data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === cur));
       renderAccounts();
@@ -700,6 +716,28 @@
     $("block").addEventListener("change", save);
     $("claude-dir").addEventListener("change", save);
     $("yt-cookies").addEventListener("change", save);
+    document.querySelectorAll("#bar-style [data-style]").forEach((b) => b.addEventListener("click", async () => {
+      if (!s) return;
+      s.bar_style = b.dataset.style;
+      document.querySelectorAll("#bar-style [data-style]").forEach((x) => x.classList.toggle("on", x === b));
+      await save();
+    }));
+    document.querySelectorAll("#bar-size [data-size]").forEach((b) => b.addEventListener("click", async () => {
+      if (!s) return;
+      s.bar_size = b.dataset.size;
+      document.querySelectorAll("#bar-size [data-size]").forEach((x) => x.classList.toggle("on", x === b));
+      await save();
+    }));
+    $("bar-custom").addEventListener("click", () => invoke("bar_settings", { section: null }).catch(() => {}));
+    // la fenêtre « Paramètres de la barre » peut changer ces options : on suit pour ne pas les écraser
+    if (window.__TAURI__) window.__TAURI__.event.listen("bar-prefs-opts", (e) => {
+      const o = e.payload || {};
+      if (!s) return;
+      s.bar_autohide = !!o.autohide; s.bar_hide_native = !!o.hide_native; if (o.size) s.bar_size = o.size;
+      document.querySelectorAll("[data-k=bar_autohide]").forEach((x) => (x.checked = s.bar_autohide));
+      document.querySelectorAll("[data-k=bar_hide_native]").forEach((x) => (x.checked = s.bar_hide_native));
+    });
+    document.querySelectorAll("[data-k=bar]").forEach((el) => el.addEventListener("change", () => { $("st-bar").textContent = el.checked ? "✓" : ""; }));
     document.querySelectorAll("#lang [data-lang]").forEach((b) => b.addEventListener("click", async () => {
       if (!s || b.classList.contains("on")) return;
       s.lang = b.dataset.lang;

@@ -97,7 +97,7 @@ pub fn start(app: AppHandle) {
         let mut since = 0i64;
         let mut sig = String::from("-");
         loop {
-            if loaded.elapsed() > Duration::from_secs(60) {
+            if loaded.elapsed() > Duration::from_secs(300) {
                 known = Known::load();
                 loaded = Instant::now();
             }
@@ -138,7 +138,7 @@ pub fn start(app: AppHandle) {
                 sig = s;
                 let _ = app.emit("game", snapshot);
             }
-            std::thread::sleep(Duration::from_secs(3));
+            std::thread::sleep(Duration::from_secs(5));
         }
     });
 }
@@ -227,7 +227,7 @@ fn game_roots(store: &HashMap<String, (String, i64)>) -> Vec<String> {
 }
 
 /// Programmes annexes à ignorer dans les dossiers de jeux.
-fn is_helper(file: &str) -> bool {
+pub(crate) fn is_helper(file: &str) -> bool {
     const BAD: &[&str] = &[
         "crash", "report", "unins", "setup", "install", "redist", "dxsetup", "helper", "anticheat", "easyanticheat",
         "beservice", "battleye", "update", "patcher", "upc.exe", "uplay", "ubisoftconnect", "cefprocess", "webhelper",
@@ -498,7 +498,7 @@ fn last_played(known: &Known) -> Option<Game> {
 // Windows Game Bar (GameConfigStore)
 // ---------------------------------------------------------------------------
 
-fn game_config_store() -> Vec<(String, i64)> {
+pub(crate) fn game_config_store() -> Vec<(String, i64)> {
     let mut out = Vec::new();
     unsafe {
         let mut key = HKEY::default();
@@ -551,7 +551,7 @@ fn steam_path() -> Option<PathBuf> {
     unsafe { reg_str(HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath") }.map(|s| PathBuf::from(s.replace('/', "\\")))
 }
 
-fn steam_libraries() -> Vec<PathBuf> {
+pub(crate) fn steam_libraries() -> Vec<PathBuf> {
     let Some(steam) = steam_path() else { return vec![] };
     let mut libs = vec![steam.clone()];
     if let Ok(vdf) = std::fs::read_to_string(steam.join(r"steamapps\libraryfolders.vdf")) {

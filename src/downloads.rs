@@ -46,17 +46,46 @@ pub fn start(app: AppHandle) {
 fn run(app: AppHandle) {
     let mut dirs = watched_dirs();
     let mut dirs_at = Instant::now();
+    let mut dir_mtimes: HashMap<PathBuf, SystemTime> = HashMap::new();
+    let mut last_full_scan = Instant::now() - Duration::from_secs(60);
     let mut tracks: HashMap<PathBuf, Track> = HashMap::new();
     let mut seq = 1u32;
     let mut last: Vec<Download> = vec![];
     let mut tick = Instant::now();
     loop {
-        std::thread::sleep(Duration::from_millis(600));
+        let sleep_ms = if tracks.is_empty() { 1500 } else { 600 };
+        std::thread::sleep(Duration::from_millis(sleep_ms));
         let dt = tick.elapsed().as_secs_f64().max(0.05);
         tick = Instant::now();
-        if dirs_at.elapsed() > Duration::from_secs(10) {
+        if dirs_at.elapsed() > Duration::from_secs(30) {
             dirs = watched_dirs();
             dirs_at = Instant::now();
+        }
+
+        // Au repos (aucun téléchargement suivi), ne ré-énumère pas les milliers de fichiers de Téléchargements
+        // si la date de modification du dossier NTFS n'a pas bougé (fallback toutes les 15 s).
+        let need_scan = if !tracks.is_empty() || last_full_scan.elapsed() > Duration::from_secs(15) {
+            true
+        } else {
+            let mut changed = false;
+            for d in &dirs {
+                if let Ok(mt) = std::fs::metadata(d).and_then(|m| m.modified()) {
+                    if dir_mtimes.get(d) != Some(&mt) {
+                        dir_mtimes.insert(d.clone(), mt);
+                        changed = true;
+                    }
+                }
+            }
+            changed
+        };
+        if !need_scan {
+            continue;
+        }
+        last_full_scan = Instant::now();
+        for d in &dirs {
+            if let Ok(mt) = std::fs::metadata(d).and_then(|m| m.modified()) {
+                dir_mtimes.insert(d.clone(), mt);
+            }
         }
 
         // fichiers temporaires présents

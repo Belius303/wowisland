@@ -31,21 +31,57 @@ pub fn start(app: AppHandle) {
             let mut last = Privacy::default();
             let mut first = true;
             loop {
-                let running = running_exes();
-                let now = Privacy { mic: in_use("microphone", &running), cam: in_use("webcam", &running) };
+                // Lit le registre d'abord : on n'énumère les processus (CreateToolhelp32Snapshot)
+                // que si une appli NonPackaged signale réellement micro ou caméra actif (0 % du temps au repos).
+                let mut running: Option<HashSet<String>> = None;
+                let now = Privacy {
+                    mic: in_use_lazy("microphone", &mut running),
+                    cam: in_use_lazy("webcam", &mut running),
+                };
                 if now != last || first {
                     *CURRENT.lock() = now.clone();
                     let _ = app.emit("privacy", &now);
                     last = now;
                     first = false;
                 }
-                std::thread::sleep(Duration::from_millis(1000));
+                std::thread::sleep(Duration::from_millis(2000));
             }
         })
         .ok();
 }
 
+/// Applis qui utilisent la capacité en ce moment (n'appelle `running_exes()` que si nécessaire).
+fn in_use_lazy(cap: &str, running: &mut Option<HashSet<String>>) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    let base = format!(r"{STORE}\{cap}");
+    // applis du Store (clé = nom du paquet)
+    for (name, active) in children(&base) {
+        if name == "NonPackaged" || !active {
+            continue;
+        }
+        push(&mut out, packaged_name(&name));
+    }
+    // applis classiques (clé = chemin de l'exe avec # à la place de \)
+    for (name, active) in children(&format!(r"{base}\NonPackaged")) {
+        if !active {
+            continue;
+        }
+        let exe = name.rsplit('#').next().unwrap_or(&name).to_lowercase();
+        if exe == "dynamic-island.exe" {
+            continue;
+        }
+        let set = running.get_or_insert_with(running_exes);
+        // une appli qui a planté peut laisser « en cours » : on vérifie qu'elle tourne encore
+        if !set.contains(&exe) {
+            continue;
+        }
+        push(&mut out, pretty_exe(&exe));
+    }
+    out
+}
+
 /// Applis qui utilisent la capacité en ce moment.
+#[allow(dead_code)]
 fn in_use(cap: &str, running: &HashSet<String>) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     let base = format!(r"{STORE}\{cap}");

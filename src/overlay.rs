@@ -4,13 +4,18 @@
 use once_cell::sync::Lazy;
 use parking_lot::Mutex;
 use serde::Deserialize;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow};
-use windows::Win32::Foundation::{HWND, POINT};
+use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUERY_USER_NOTIFICATION_STATE};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId,
+    IsIconic, IsWindowVisible, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 
 /// Rectangles interactifs en pixels CSS (logiques), relatifs à la fenêtre.
@@ -26,11 +31,13 @@ pub struct Rect {
 }
 
 static RECTS: Lazy<Mutex<Vec<Rect>>> = Lazy::new(|| Mutex::new(vec![]));
+static RECTS_VER: AtomicU64 = AtomicU64::new(1);
 /// Tant que > maintenant, la fenêtre reste interactive (ex. pendant une capture).
 static SUSPEND_UNTIL: Lazy<Mutex<Option<Instant>>> = Lazy::new(|| Mutex::new(None));
 
 pub fn set_rects(r: Vec<Rect>) {
     *RECTS.lock() = r;
+    RECTS_VER.fetch_add(1, Ordering::Relaxed);
 }
 
 pub fn hwnd_of(win: &WebviewWindow) -> HWND {
@@ -67,62 +74,154 @@ pub fn position(win: &WebviewWindow) -> tauri::Result<()> {
 
 fn run(app: AppHandle) {
     let Some(win) = app.get_webview_window("island") else { return };
+    let hwnd = hwnd_of(&win);
     let mut inside = false;
     let mut over_island = false;
     let mut last_fs_check = Instant::now() - Duration::from_secs(5);
     let mut fullscreen = false;
     let mut last_topmost = Instant::now();
+    let mut last_pt = (i32::MIN, i32::MIN);
+    let mut last_btn = false;
+    let mut last_rver = 0u64;
+    let mut last_bver = 0u64;
+    let mut idle_ticks = 0u32;
 
     loop {
-        std::thread::sleep(Duration::from_millis(16));
+        // Proximité bords haut/bas (île ou barre) → 10 ms pour une réactivité instantanée ;
+        // milieu d'écran au repos → 45 ms (quasi 0 % CPU).
+        let near_edge = last_pt.1 != i32::MIN && (last_pt.1 < 95 || is_near_bottom(last_pt.1));
+        let sleep_ms = if inside || over_island || near_edge {
+            10
+        } else if idle_ticks < 20 {
+            20
+        } else {
+            45
+        };
+        std::thread::sleep(Duration::from_millis(sleep_ms));
 
-        // --- hit-test curseur ---
+        // --- hit-test curseur (100 % Win32 direct : zéro appel bloquant vers le fil principal Tauri) ---
         let mut pt = POINT::default();
         if unsafe { GetCursorPos(&mut pt) }.is_err() {
             continue;
         }
-        let (Ok(pos), Ok(scale)) = (win.outer_position(), win.scale_factor()) else { continue };
-        let lx = (pt.x - pos.x) as f64 / scale;
-        let ly = (pt.y - pos.y) as f64 / scale;
+        let btn = unsafe {
+            (GetAsyncKeyState(0x01) as u16 & 0x8000) != 0 || (GetAsyncKeyState(0x02) as u16 & 0x8000) != 0
+        };
+        let rver = RECTS_VER.load(Ordering::Relaxed);
+        let bver = crate::taskbar::rects_version();
         let suspended = SUSPEND_UNTIL.lock().map(|t| t > Instant::now()).unwrap_or(false);
-        let hit = RECTS.lock().iter().find(|r| lx >= r.x - 2.0 && lx <= r.x + r.w + 2.0 && ly >= r.y - 2.0 && ly <= r.y + r.h + 2.0).map(|r| r.zone);
-        let now_inside = suspended || hit.is_some();
-        let now_island = suspended || hit == Some(0);
-
-        if now_inside != inside {
-            inside = now_inside;
-            let _ = win.set_ignore_cursor_events(!inside);
-        }
-        // les flèches restent cliquables sans ouvrir l'île
-        if now_island != over_island {
-            over_island = now_island;
-            let _ = app.emit("hover", over_island);
+        let moved = (pt.x, pt.y) != last_pt;
+        if moved || btn != last_btn {
+            idle_ticks = 0;
+        } else {
+            idle_ticks = idle_ticks.saturating_add(1);
         }
 
-        // --- plein écran (jeux, vidéos, présentations) ---
-        if last_fs_check.elapsed() > Duration::from_millis(800) {
+        let need_hit = moved
+            || btn != last_btn
+            || rver != last_rver
+            || bver != last_bver
+            || suspended
+            || crate::taskbar::needs_idle_tick();
+
+        if need_hit {
+            last_pt = (pt.x, pt.y);
+            last_btn = btn;
+            last_rver = rver;
+            last_bver = bver;
+
+            crate::taskbar::tick(pt.x, pt.y);
+
+            let mut rc = RECT::default();
+            if unsafe { GetWindowRect(hwnd, &mut rc) }.is_ok() {
+                let dpi = unsafe { GetDpiForWindow(hwnd) };
+                let scale = if dpi >= 48 { dpi as f64 / 96.0 } else { 1.0 };
+                let lx = (pt.x - rc.left) as f64 / scale;
+                let ly = (pt.y - rc.top) as f64 / scale;
+                let hit = RECTS
+                    .lock()
+                    .iter()
+                    .find(|r| lx >= r.x - 2.0 && lx <= r.x + r.w + 2.0 && ly >= r.y - 2.0 && ly <= r.y + r.h + 2.0)
+                    .map(|r| r.zone);
+                let now_inside = suspended || hit.is_some();
+                let now_island = suspended || hit == Some(0);
+
+                if now_inside != inside {
+                    inside = now_inside;
+                    let _ = win.set_ignore_cursor_events(!inside);
+                }
+                // les flèches restent cliquables sans ouvrir l'île
+                if now_island != over_island {
+                    over_island = now_island;
+                    let _ = app.emit("hover", over_island);
+                }
+            }
+        }
+
+        // --- plein écran (jeux, vidéos, présentations) : détection rapide 150 ms au lieu de 1 500 ms ---
+        if last_fs_check.elapsed() > Duration::from_millis(150) {
             last_fs_check = Instant::now();
             let fs = is_fullscreen_app_active();
             if fs != fullscreen {
                 fullscreen = fs;
                 let _ = app.emit("fullscreen", fs);
+                crate::taskbar::on_fullscreen(fs);
             }
         }
 
         // Re-affirme le "topmost" de temps en temps (certaines applis le volent).
-        if last_topmost.elapsed() > Duration::from_secs(3) && !fullscreen {
+        if last_topmost.elapsed() > Duration::from_secs(4) && !fullscreen {
             last_topmost = Instant::now();
             unsafe {
-                let _ = SetWindowPos(hwnd_of(&win), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             }
         }
     }
 }
 
+fn primary_rect() -> RECT {
+    unsafe {
+        let m = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if GetMonitorInfoW(m, &mut mi).as_bool() {
+            mi.rcMonitor
+        } else {
+            RECT { left: 0, top: 0, right: 1920, bottom: 1080 }
+        }
+    }
+}
+
+fn is_near_bottom(py: i32) -> bool {
+    let r = primary_rect();
+    py >= r.bottom - 105 && py <= r.bottom + 4
+}
+
 fn is_fullscreen_app_active() -> bool {
-    // 2 = QUNS_BUSY (appli plein écran), 3 = D3D plein écran, 4 = mode présentation
+    // 1) Vérification directe de la fenêtre au premier plan (réagit dès la 1re image à la sortie d'une vidéo plein écran)
+    unsafe {
+        let fg = GetForegroundWindow();
+        if !fg.is_invalid() && IsWindowVisible(fg).as_bool() && !IsIconic(fg).as_bool() {
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(fg, Some(&mut pid));
+            if pid != std::process::id() {
+                let mut buf = [0u16; 32];
+                let n = GetClassNameW(fg, &mut buf);
+                let cls = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
+                if !matches!(cls.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "Windows.UI.Core.CoreWindow") {
+                    let mut wr = RECT::default();
+                    if GetWindowRect(fg, &mut wr).is_ok() {
+                        let mr = primary_rect();
+                        if wr.left <= mr.left && wr.top <= mr.top && wr.right >= mr.right && wr.bottom >= mr.bottom {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // 2) Jeux D3D exclusifs (3) ou mode présentation (4) — ignore QUNS_BUSY (2) qui traîne 500–800 ms après une vidéo
     match unsafe { SHQueryUserNotificationState() } {
-        Ok(QUERY_USER_NOTIFICATION_STATE(s)) => matches!(s, 2 | 3 | 4),
+        Ok(QUERY_USER_NOTIFICATION_STATE(s)) => matches!(s, 3 | 4),
         Err(_) => false,
     }
 }

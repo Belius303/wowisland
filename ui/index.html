@@ -29,14 +29,14 @@
           <div class="x-top">
             <div class="art-wrap"><img id="x-art" alt="" /><div class="art-fallback" id="x-art-fb"></div></div>
             <div class="meta">
-              <div class="title marquee"><span id="x-title"></span></div>
-              <div class="artist" id="x-artist"></div>
+              <div class="title marquee"><span id="x-title" dir="auto"></span></div>
+              <div class="artist" id="x-artist" dir="auto"></div>
               <div class="app" id="x-app"></div>
             </div>
             <div class="eq big" id="x-eq"><i></i><i></i><i></i><i></i><i></i></div>
             <div class="x-volhint" id="x-volhint"></div>
           </div>
-          <div class="x-lyric" id="x-lyric"><div class="ly-cur" id="ly-cur"></div><div class="ly-nxt" id="ly-nxt"></div></div>
+          <div class="x-lyric" id="x-lyric" title="Cliquer pour ouvrir les paroles complètes"><div class="ly-cur" id="ly-cur" dir="auto"></div><div class="ly-nxt" id="ly-nxt" dir="auto"></div></div>
           <div class="x-progress">
             <div class="bar" id="x-bar"><div class="fill" id="x-fill"></div><div class="knob" id="x-knob"></div></div>
             <div class="x-times"><span id="x-pos">0:00</span><span id="x-rem">-0:00</span></div>
@@ -112,6 +112,19 @@
           <div class="mu-list" id="mu-list"></div>
         </div>
 
+        <div class="x-lyfull" id="x-lyfull">
+          <div class="lyf-head">
+            <img id="lyf-art" alt="" />
+            <div class="lyf-meta">
+              <b id="lyf-title" dir="auto"></b>
+              <span id="lyf-artist" dir="auto"></span>
+            </div>
+            <span class="lyf-src" id="lyf-src"></span>
+            <button class="nc-clear" id="lyf-close">Retour</button>
+          </div>
+          <div class="lyf-list" id="lyf-list"></div>
+        </div>
+
         <div class="x-voice" id="x-voice"></div>
 
         <div class="x-dls" id="x-dls"></div>
@@ -148,8 +161,8 @@
         <div class="a-icon" id="a-icon"></div>
         <div class="a-text">
           <div class="a-head"><span id="a-app"></span><span class="a-time">maintenant</span></div>
-          <div class="a-title" id="a-title"></div>
-          <div class="a-body" id="a-body"></div>
+          <div class="a-title" id="a-title" dir="auto"></div>
+          <div class="a-body" id="a-body" dir="auto"></div>
         </div>
       </section>
 

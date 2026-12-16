@@ -292,7 +292,7 @@ pub fn exe_icon(path: &str, max: u32) -> Option<String> {
 }
 
 /// Convertit (et détruit) une HICON en PNG base64 ; `max` > 0 réduit l'image.
-unsafe fn hicon_png(icon: windows::Win32::UI::WindowsAndMessaging::HICON, max: u32) -> Option<String> {
+pub unsafe fn hicon_png(icon: windows::Win32::UI::WindowsAndMessaging::HICON, max: u32) -> Option<String> {
     use windows::Win32::Graphics::Gdi::*;
     use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, ICONINFO};
     let mut info = ICONINFO::default();
@@ -324,10 +324,25 @@ unsafe fn hicon_png(icon: windows::Win32::UI::WindowsAndMessaging::HICON, max: u
             return None;
         }
         let has_alpha = buf.chunks_exact(4).any(|p| p[3] != 0);
-        for p in buf.chunks_exact_mut(4) {
+        // Icônes « anciennes » sans canal alpha : la transparence est dans le masque ET
+        // (blanc = transparent). Sans lui, le fond devient un carré noir (ex. Process Lasso).
+        let mut mask: Option<Vec<u8>> = None;
+        if !has_alpha && !info.hbmMask.is_invalid() {
+            let mut mb = bi;
+            mb.bmiHeader.biHeight = -h;
+            let mut m = vec![0u8; (w * h * 4) as usize];
+            let dc = GetDC(None);
+            let got = GetDIBits(dc, info.hbmMask, 0, h as u32, Some(m.as_mut_ptr() as _), &mut mb, DIB_RGB_COLORS);
+            ReleaseDC(None, dc);
+            if got > 0 {
+                mask = Some(m);
+            }
+        }
+        for (i, p) in buf.chunks_exact_mut(4).enumerate() {
             p.swap(0, 2);
             if !has_alpha {
-                p[3] = 255;
+                let transparent = mask.as_ref().map(|m| m[i * 4] > 127).unwrap_or(false);
+                p[3] = if transparent { 0 } else { 255 };
             }
         }
         let mut img = image::RgbaImage::from_raw(w as u32, h as u32, buf)?;
