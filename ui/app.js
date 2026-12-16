@@ -77,6 +77,7 @@ function springTo(w, h, r) {
 const S = {
   hover: false,
   fullscreen: false,
+  gameFocus: false,
   hideFs: true,
   media: null, // source principale
   media2: null, // 2e source qui joue en même temps (ex. un live + Spotify)
@@ -136,10 +137,18 @@ function activities() {
   if (i > 0) list.unshift(...list.splice(i, 1));
   return list;
 }
+function inGameLocked() {
+  return S.gameFocus || (S.fullscreen && !!S.game.running);
+}
+
+function lolExpandedFocus() {
+  return !!S.lol && (!hasMedia() || (S.lol.phase === "champ_select" && S.pin !== "media") || activities()[0] === "game");
+}
+
 function baseActivities() {
   const list = [];
   if (S.dls.length) list.push("download");
-  if (S.game.running) list.push("game");
+  if (S.game.running || S.lol) list.push("game");
   if (voiceOn()) list.push("voice");
   const mediaActive = hasMedia() && (S.media.playing || Date.now() - S.lastPlayingAt < 45000);
   if (mediaActive && S.media.playing) list.push("media");
@@ -151,8 +160,9 @@ function baseActivities() {
 }
 
 function currentView() {
-  if (S.current) return S.current.kind;
-  if (S.fullscreen && S.hideFs) return "hidden";
+  if (S.current && !inGameLocked()) return S.current.kind;
+  if (S.fullscreen && S.hideFs && !(S.lol && S.lol.phase === "ingame")) return "hidden";
+  if (inGameLocked()) return activities().length ? "compact" : "idle";
   if (S.hover) return "expanded";
   return activities().length ? "compact" : "idle";
 }
@@ -187,17 +197,19 @@ function baseSize(view) {
         return [Math.round(Math.min(380, Math.max(240, w))), 34, 17];
       }
       if (p === "game") {
-        // logo du jeu + nom + temps de jeu (en LoL : champion + conseil + prochain item)
-        const w = 6 + 23 + 12 + textWidth(compactLabel(), S.lol ? 310 : 250) + 12 + (S.lol ? 36 : 46) + 10;
-        return [Math.round(Math.min(S.lol ? 400 : 380, Math.max(240, w))), 34, 17];
+        // logo du jeu + nom + temps de jeu (en LoL : champion + conseil + prochain item / timer)
+        const trailW = S.lol ? (S.lol.phase === "champ_select" ? 56 : (lolUrgentObj() ? 78 : 36)) : 46;
+        const w = 6 + 23 + 12 + textWidth(compactLabel(), S.lol ? 350 : 250) + 12 + trailW + 10;
+        return [Math.round(Math.min(S.lol ? 460 : 380, Math.max(240, w))), 34, 17];
       }
       return [214, 34, 17];
     }
     case "expanded": {
       // Même largeur pour tous les onglets, et la hauteur ne rétrécit jamais tant que la souris est dessus :
       // sinon le bord de l'île passe sous le curseur, le survol se perd et l'île se referme.
+      const lolMain = lolExpandedFocus();
       let h = S.cl.open || S.lyFull ? 440 : S.gr.open ? grPanelHeight() : S.mu.open ? muPanelHeight() : S.clipOpen ? clipPanelHeight() : S.notifOpen ? notifPanelHeight() : S.mixerOpen ? mixerHeight() : S.picking ? 190
-        : (hasMedia() ? 236 + (volSrc() ? 26 : 0) + (lyricsOn() ? 72 : 0) + otherMedias().length * 38 : 140 + (S.lol ? 10 + lolCardHeight() : S.game.running || S.game.last ? 66 : 0))
+        : (hasMedia() && !lolMain ? 236 + (volSrc() ? 26 : 0) + (lyricsOn() ? 72 : 0) + otherMedias().length * 38 : 140 + (S.lol ? 10 + lolCardHeight() : S.game.running || S.game.last ? 66 : 0))
           + (S.dls.length ? 6 + Math.min(2, S.dls.length) * 40 : 0)
           + (voiceOn() ? 8 + voiceH() : 0);
       // jamais plus haut que la fenêtre transparente (sinon le bas est coupé)
@@ -265,7 +277,7 @@ function render() {
   if (view === "compact" || view === "idle") renderCompact();
   if (view === "idle" || view === "hidden") renderIdle();
   if (view === "expanded") renderExpanded();
-  const arr = view === "compact" && baseActivities().length > 1;
+  const arr = view === "compact" && baseActivities().length > 1 && !inGameLocked();
   arrL.classList.toggle("show", arr);
   arrR.classList.toggle("show", arr);
   if (S.arrows !== arr) { S.arrows = arr; applySize(); }
@@ -287,7 +299,7 @@ function render() {
 let _lastRectsSig = "";
 function reportRects() {
   const vw = window.innerWidth;
-  if (S.view === "hidden") {
+  if (S.view === "hidden" || inGameLocked()) {
     if (_lastRectsSig !== "[]") { _lastRectsSig = "[]"; invoke("set_island_rects", { rects: [] }); }
     return;
   }
@@ -315,7 +327,7 @@ function compactMedia() {
 function compactLabel() {
   if (activities()[0] === "download") return S.dls[0].name;
   if (activities()[0] === "voice") return S.voice.channel.name;
-  if (activities()[0] === "game") return S.lol ? lolTip().text : S.game.running.name || "";
+  if (activities()[0] === "game") return S.lol ? lolTip().text : (S.game.running ? S.game.running.name || "" : "");
   const m = compactMedia();
   if (!m) return "";
   if (activities()[0] === "media" && lyricsCompactOn()) {
@@ -372,10 +384,34 @@ function renderCompact() {
     bar.firstElementChild.style.width = d.pct != null ? (d.pct * 100).toFixed(1) + "%" : "";
   } else if (p === "game" && S.lol) {
     const L = S.lol, tip = lolTip();
-    setHTML(lead, `<img src="${L.champ_icon}" alt="">`, "lol:" + L.champ_icon);
-    const n = L.next;
-    setHTML(trail, n ? `<img class="c-item${L.missing === 0 ? " ready" : ""}" src="${n.icon}" alt="">` : `<div class="glyph green">${I.gamepad}</div>`,
-      "lolnext" + (n ? n.id + "|" + (L.missing === 0) : ""));
+    if (L.phase === "champ_select") {
+      const dr = L.draft || {};
+      const leadIcon = L.champ_icon || L.opp_icon;
+      const leadCls = !L.champ_icon && L.opp_icon ? ' class="c-opp"' : "";
+      setHTML(lead, leadIcon ? `<img${leadCls} src="${leadIcon}" alt="">` : `<div class="glyph green">${I.gamepad}</div>`, "lold:" + (leadIcon || "") + leadCls);
+      let trHtml = `<div class="lbl green">${esc(L.role || "Draft")}</div>`;
+      let trKey = "loldtr:" + L.role;
+      if (dr.turn === "pick_turn" && dr.time_left > 0) {
+        trHtml = `<div class="c-obj pick">${dr.time_left}s</div>`;
+        trKey = "loldpick:" + dr.time_left;
+      } else if (dr.my_locked && dr.runes && dr.runes.applied) {
+        trHtml = `<div class="c-obj ok">Runes ✓</div>`;
+        trKey = "loldrunesok";
+      } else if (dr.picks && dr.picks.length) {
+        const bp = dr.picks[0];
+        trHtml = `<img class="c-item ready" src="${bp.icon}" alt="">`;
+        trKey = "loldrec:" + bp.champ_id;
+      }
+      setHTML(trail, trHtml, trKey);
+    } else {
+      setHTML(lead, `<img src="${L.champ_icon}" alt="">`, "lol:" + L.champ_icon);
+      const n = L.next;
+      const obj = lolUrgentObj();
+      const objBadge = obj ? `<span class="c-obj${obj.up ? " up" : ""}">${esc(obj.name)} ${obj.up ? "UP" : obj.secs + "s"}</span>` : "";
+      const itHtml = n ? `<img class="c-item${L.missing === 0 ? " ready" : ""}" src="${n.icon}" alt="">` : `<div class="glyph green">${I.gamepad}</div>`;
+      setHTML(trail, objBadge ? `<div class="c-lol-tr">${objBadge}${itHtml}</div>` : itHtml,
+        "lolnext" + (n ? n.id + "|" + (L.missing === 0) : "") + "|" + (obj ? obj.name + obj.up + obj.secs : ""));
+    }
     if (tip.text !== S._lolShown) {
       S._lolShown = tip.text;
       if (tip.prio >= 70) { S._lolFlash = Date.now() + 1100; mid.classList.remove("flash"); void mid.offsetWidth; mid.classList.add("flash"); }
@@ -2249,6 +2285,16 @@ function applyGame(st) {
 }
 
 /* ---------- coach League of Legends ---------- */
+function lolUrgentObj() {
+  const L = S.lol;
+  if (!L || L.phase !== "ingame" || !L.objectives || !L.objectives.length) return null;
+  return L.objectives.find((o) => o.up) || L.objectives.find((o) => o.secs > 0 && o.secs <= 60) || null;
+}
+function fmtObjTime(o) {
+  if (o.up) return "UP";
+  const m = Math.floor(o.secs / 60), s = o.secs % 60;
+  return m > 0 ? `${m}:${String(s).padStart(2, "0")}` : `${s}s`;
+}
 /* Conseil affiché dans l'île : le plus important s'il est urgent, sinon on alterne entre les 3 premiers */
 function lolTip() {
   const L = S.lol;
@@ -2258,30 +2304,81 @@ function lolTip() {
   return top[S.lolRot % top.length];
 }
 function lolTipsShown() {
-  return S.lol ? Math.min(3, S.lol.tips.length) : 0;
+  return S.lol ? Math.min(4, S.lol.tips.length) : 0;
 }
 function lolCardHeight() {
+  const L = S.lol;
+  if (!L) return 90;
+  if (L.phase === "champ_select") {
+    const dr = L.draft || {};
+    const notesH = dr.comp_notes && dr.comp_notes.length ? 24 : 0;
+    const picksH = !dr.my_locked && dr.picks && dr.picks.length ? (dr.picks.length > 2 ? 104 : 54) : 0;
+    const runesH = dr.runes ? 42 : 0;
+    return 10 + 38 + notesH + picksH + runesH + 22;
+  }
   const n = lolTipsShown();
-  return 10 + 36 + 8 + 28 + (n ? 8 + n * 18 : 0) + 10;
+  const metaH = (L.enemy_ad_pct != null || (L.objectives && L.objectives.length)) ? 24 : 0;
+  return 10 + 36 + metaH + 8 + 32 + (n ? 8 + n * 19 : 0) + 14;
 }
 function renderLolCard() {
   const box = $("x-game"), L = S.lol;
   box.style.display = "";
-  const sub = [L.role, L.wr != null ? `${L.wr} % de victoire` : null, L.style].filter(Boolean).join(" · ");
+  if (L.phase === "champ_select") {
+    const dr = L.draft || {};
+    const turnLbl = dr.turn === "pick_turn" ? `À TOI (${dr.time_left}s)` : dr.turn === "ban_turn" ? `BAN (${dr.time_left}s)` : dr.my_locked ? "Verrouillé" : (dr.time_left ? `${dr.time_left}s` : "Draft");
+    const subParts = [L.role, L.wr != null ? `${L.wr}% WR` : null, L.style, dr.skill_max ? `Max ${dr.skill_max}` : null, dr.spells && dr.spells.length ? dr.spells.join("·") : null].filter(Boolean);
+    const myIc = L.champ_icon ? `<img class="lc-ch" src="${L.champ_icon}" alt="">` : `<div class="lc-ch ph">${esc((L.role || "LoL").slice(0, 3))}</div>`;
+    const oppIc = L.opp_icon ? `<span class="lc-vs">vs</span><img class="lc-ch opp" src="${L.opp_icon}" alt="">` : "";
+    const head = `<div class="lc-head">
+        ${myIc}${oppIc}
+        <div class="lc-t">
+          <div class="lc-name">${esc(L.champ)}${L.opp ? ` <span>vs</span> ${esc(L.opp)}${dr.opp_uncertain ? " ?" : ""}` : ""}</div>
+          <div class="lc-sub">${esc(subParts.join(" · ") || "Sélection de champions")}</div>
+        </div>
+        <div class="lc-turn t-${esc(dr.turn || "waiting")}">${esc(turnLbl)}</div>
+      </div>`;
+    const notes = dr.comp_notes && dr.comp_notes.length
+      ? `<div class="lc-notes">${dr.comp_notes.slice(0, 3).map((n) => `<span>${esc(n)}</span>`).join("")}</div>`
+      : "";
+    const picks = !dr.my_locked && dr.picks && dr.picks.length
+      ? `<div class="lc-picks">${dr.picks.slice(0, 4).map((p) => `<div class="lc-pk${p.counter ? " ct" : ""}">
+            <img src="${p.icon}" alt="">
+            <div class="lc-pkm"><b>${esc(p.name)} <em>${p.wr}%</em></b><span>${esc((p.reasons || []).join(" · "))}</span></div>
+          </div>`).join("")}</div>`
+      : (!dr.my_locked && L.loading ? `<div class="lc-load">Analyse OP.GG de la draft…</div>` : "");
+    const runes = dr.runes
+      ? `<div class="lc-runes">
+          <div class="lc-rt"><b>${esc(dr.runes.keystone)}</b><span>${esc([dr.runes.primary, dr.runes.secondary].filter(Boolean).join(" + "))} · ${esc(dr.runes.status)}</span></div>
+          <button class="lc-rbtn${dr.runes.applied ? " ok" : ""}" data-lol="runes">${dr.runes.applied ? "Runes ✓" : "Appliquer"}</button>
+        </div>`
+      : "";
+    setHTML(box, `<div class="lc draft">${head}${notes}${picks}${runes}</div>`, JSON.stringify([L.champ, L.opp, dr, L.wr, L.loading]));
+    return;
+  }
+
+  const sub = [L.role, L.wr != null ? `${L.wr}% WR` : null, L.style, L.skill_max ? `Max ${L.skill_max}` : null].filter(Boolean).join(" · ");
   const head = `<div class="lc-head">
       <img class="lc-ch" src="${L.champ_icon}" alt="">
       ${L.opp_icon ? `<span class="lc-vs">vs</span><img class="lc-ch" src="${L.opp_icon}" alt=""${L.hint ? ` title="${esc(L.hint)}"` : ""}>` : ""}
       <div class="lc-t"><div class="lc-name">${esc(L.champ)}${L.opp ? ` <span>vs</span> ${esc(L.opp)}` : ""}</div><div class="lc-sub">${esc(sub || "League of Legends")}</div></div>
     </div>`;
+  const dmg = L.enemy_ad_pct != null
+    ? `<div class="lc-dmg" title="Répartition dégâts adverses pondérée"><i class="ad">${L.enemy_ad_pct}% AD</i><span class="lc-dbar"><b style="width:${L.enemy_ad_pct}%"></b></span><i class="ap">${L.enemy_ap_pct}% AP</i></div>`
+    : "";
+  const objs = L.objectives && L.objectives.length
+    ? `<div class="lc-objs">${L.objectives.map((o) => `<span class="lc-ob${o.up ? " up" : ""}">${esc(o.name)} <b>${fmtObjTime(o)}</b></span>`).join("")}</div>`
+    : "";
+  const metaRow = dmg || objs ? `<div class="lc-meta">${dmg}${objs}</div>` : "";
   const build = L.build.length
-    ? `<div class="lc-build">${L.build.map((i) => `<img class="lc-it${i.owned ? " owned" : ""}${L.next && L.next.id === i.id ? " next" : ""}" src="${i.icon}" title="${esc(i.name)}" alt="">`).join("")}
-        ${L.next ? `<div class="lc-gold${L.missing === 0 ? " ready" : ""}">${L.missing === 0 ? "Achetable" : `−${L.missing} po`}</div>` : `<div class="lc-gold ready">Build fini</div>`}</div>`
+    ? `<div class="lc-build">${L.build.map((i) => `<div class="lc-iw${i.reason ? " sit" : ""}" title="${esc(i.name + (i.reason ? " — " + i.reason : ""))}"><img class="lc-it${i.owned ? " owned" : ""}${L.next && L.next.id === i.id ? " next" : ""}" src="${i.icon}" alt=""></div>`).join("")}
+        ${L.next ? `<div class="lc-gold${L.missing === 0 ? " ready" : ""}" title="${esc(L.buyable_comp ? "Composant achetable : " + L.buyable_comp : "")}">${L.missing === 0 ? "Achetable" : `−${L.missing} po`}</div>` : `<div class="lc-gold ready">Build fini</div>`}</div>`
     : `<div class="lc-build"><div class="lc-load">${L.loading ? "Stats OP.GG en chargement…" : "Pas de stats pour ce matchup"}</div></div>`;
-  const tips = L.tips.slice(0, 3).map((x) => `<div class="lc-tip k-${x.kind}">${esc(x.text)}</div>`).join("");
-  setHTML(box, `<div class="lc">${head}${build}${tips ? `<div class="lc-tips">${tips}</div>` : ""}</div>`, JSON.stringify([L.champ, L.opp, sub, L.build, L.next && L.next.id, L.missing, L.tips.slice(0, 3), L.loading]));
+  const tips = L.tips.slice(0, 4).map((x) => `<div class="lc-tip k-${x.kind}">${esc(x.text)}</div>`).join("");
+  setHTML(box, `<div class="lc">${head}${metaRow}${build}${tips ? `<div class="lc-tips">${tips}</div>` : ""}</div>`, JSON.stringify([L.champ, L.opp, sub, L.build, L.next && L.next.id, L.missing, L.enemy_ad_pct, L.objectives, L.tips.slice(0, 4), L.loading]));
 }
 function applyLol(c) {
   S.lol = c || null;
+  if (S.lol && S.lol.phase === "ingame" && inGameLocked() && S.hover) S.hover = false;
   render();
 }
 
@@ -2305,7 +2402,14 @@ function renderBubble(view) {
       : `<div class="vc-ic" style="width:20px;height:20px">${I.voice}</div>`, "bv" + (sp ? sp.id : ""));
   } else if (sec === "game") {
     const g = S.game.running;
-    setHTML(inner, g.icon ? `<img src="${g.icon}" alt="">` : `<div class="glyph green" style="width:18px">${I.gamepad}</div>`, "bg" + g.key);
+    if (S.lol && (S.lol.champ_icon || S.lol.opp_icon)) {
+      const ic = S.lol.champ_icon || S.lol.opp_icon;
+      setHTML(inner, `<img src="${ic}" alt="">`, "blol" + ic);
+    } else if (g) {
+      setHTML(inner, g.icon ? `<img src="${g.icon}" alt="">` : `<div class="glyph green" style="width:18px">${I.gamepad}</div>`, "bg" + g.key);
+    } else {
+      setHTML(inner, `<div class="glyph green" style="width:18px">${I.gamepad}</div>`, "bglol");
+    }
   } else if (sec === "timer") {
     setHTML(inner, ringHTML("b-ring", "var(--orange)"), "bt");
     setRing($("b-ring"), timerLeft() / (S.timer.total || 1));
@@ -2318,8 +2422,9 @@ function renderBubble(view) {
 /* ---------- étendue ---------- */
 function renderExpanded() {
   const x = document.querySelector('[data-view="expanded"]');
-  x.classList.toggle("has-media", hasMedia() && !S.picking);
-  x.classList.toggle("home", !hasMedia() && !S.picking);
+  const lolMain = lolExpandedFocus();
+  x.classList.toggle("has-media", hasMedia() && !S.picking && !lolMain);
+  x.classList.toggle("home", (!hasMedia() || lolMain) && !S.picking);
   x.classList.toggle("picking", S.picking && !S.mixerOpen);
   x.classList.toggle("mixing", S.mixerOpen && !S.notifOpen);
   x.classList.toggle("notifying", S.notifOpen && !S.clipOpen);
@@ -2371,7 +2476,7 @@ function renderExpanded() {
   }
   renderSpVolume();
   renderOthers();
-  if (!hasMedia()) S.lol ? renderLolCard() : renderGameCard();
+  if (!hasMedia() || lolMain) S.lol ? renderLolCard() : renderGameCard();
 
   // chips
   const tc = $("x-timer-chip");
@@ -2626,13 +2731,14 @@ listen("shot_info", (e) => {
 // survol → géré par Rust (hit-test au curseur, click-through ailleurs)
 listen("hover", (e) => {
   clearTimeout(hoverTimer);
-  const inside = !!e.payload;
+  const inside = !!e.payload && !inGameLocked();
   S.pointerIn = inside;
   hoverTimer = setTimeout(() => setHover(inside), inside ? 70 : 260);
 });
 
 function setHover(inside) {
   {
+    if (inside && inGameLocked()) inside = false;
     if (S.hover === inside) return;
     // on garde le panneau ouvert pendant qu'on règle un curseur (replié à la fin du glissé)
     if (!inside && S.mixDrag) return;
@@ -2691,6 +2797,10 @@ island.addEventListener("click", (e) => {
   if (t.dataset.mute) return toggleMute(t.dataset.mute, t.dataset.target);
   if (t.dataset.tool) return tool(t.dataset.tool);
   if (t.dataset.game) return launchGame(t);
+  if (t.dataset.lol === "runes") {
+    t.textContent = "…";
+    return invoke("lol_apply_runes").catch(() => {});
+  }
   if (t.id === "x-timer-chip") { S.timer = null; return render(); }
   if (t.dataset.min) {
     const min = +t.dataset.min;
@@ -3346,7 +3456,8 @@ listen("iphone", (e) => {
 
 listen("screenshot", (e) => pushTransient("shot", e.payload, 5000, true));
 
-listen("fullscreen", (e) => { S.fullscreen = !!e.payload; render(); });
+listen("fullscreen", (e) => { S.fullscreen = !!e.payload; if (inGameLocked() && S.hover) setHover(false); render(); });
+listen("game-focus", (e) => { S.gameFocus = !!e.payload; if (S.gameFocus && S.hover) setHover(false); render(); });
 
 listen("notif-access", (e) => {
   if (e.payload === "denied" && !S.warned.has("notif")) {

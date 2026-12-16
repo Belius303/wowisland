@@ -843,6 +843,11 @@ fn lol_state() -> Option<lol::Coach> {
 }
 
 #[tauri::command]
+fn lol_apply_runes() -> Result<String, String> {
+    lol::request_apply_runes()
+}
+
+#[tauri::command]
 async fn launch_game(key: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || games::launch(&key)).await.map_err(|e| e.to_string())?
 }
@@ -1211,6 +1216,7 @@ fn main() {
             clear_notifications,
             game_state,
             lol_state,
+            lol_apply_runes,
             launch_game,
             clip_list,
             privacy_state,

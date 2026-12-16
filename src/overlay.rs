@@ -7,8 +7,10 @@ use serde::Deserialize;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow};
-use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::core::PWSTR;
+use windows::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUERY_USER_NOTIFICATION_STATE};
@@ -79,6 +81,7 @@ fn run(app: AppHandle) {
     let mut over_island = false;
     let mut last_fs_check = Instant::now() - Duration::from_secs(5);
     let mut fullscreen = false;
+    let mut game_focused = false;
     let mut last_topmost = Instant::now();
     let mut last_pt = (i32::MIN, i32::MIN);
     let mut last_btn = false;
@@ -143,8 +146,12 @@ fn run(app: AppHandle) {
                     .iter()
                     .find(|r| lx >= r.x - 2.0 && lx <= r.x + r.w + 2.0 && ly >= r.y - 2.0 && ly <= r.y + r.h + 2.0)
                     .map(|r| r.zone);
-                let now_inside = suspended || hit.is_some();
-                let now_island = suspended || hit == Some(0);
+                let (now_inside, now_island) = if game_focused && !suspended {
+                    // En partie (surtout LoL) : 100 % click-through, jamais d'agrandissement au survol
+                    (false, false)
+                } else {
+                    (suspended || hit.is_some(), suspended || hit == Some(0))
+                };
 
                 if now_inside != inside {
                     inside = now_inside;
@@ -158,7 +165,7 @@ fn run(app: AppHandle) {
             }
         }
 
-        // --- plein écran (jeux, vidéos, présentations) : détection rapide 150 ms au lieu de 1 500 ms ---
+        // --- plein écran (jeux, vidéos, présentations) & focus jeu : détection rapide 150 ms ---
         if last_fs_check.elapsed() > Duration::from_millis(150) {
             last_fs_check = Instant::now();
             let fs = is_fullscreen_app_active();
@@ -166,6 +173,21 @@ fn run(app: AppHandle) {
                 fullscreen = fs;
                 let _ = app.emit("fullscreen", fs);
                 crate::taskbar::on_fullscreen(fs);
+            }
+            let gf = is_game_foreground(fs);
+            if gf != game_focused {
+                game_focused = gf;
+                let _ = app.emit("game-focus", gf);
+                if gf {
+                    if inside {
+                        inside = false;
+                        let _ = win.set_ignore_cursor_events(true);
+                    }
+                    if over_island {
+                        over_island = false;
+                        let _ = app.emit("hover", false);
+                    }
+                }
             }
         }
 
@@ -224,4 +246,52 @@ fn is_fullscreen_app_active() -> bool {
         Ok(QUERY_USER_NOTIFICATION_STATE(s)) => matches!(s, 3 | 4),
         Err(_) => false,
     }
+}
+
+fn foreground_exe_lower() -> Option<String> {
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.is_invalid() || !IsWindowVisible(fg).as_bool() || IsIconic(fg).as_bool() {
+            return None;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(fg, Some(&mut pid));
+        if pid == 0 || pid == std::process::id() {
+            return None;
+        }
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut buf = [0u16; 512];
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).is_ok();
+        let _ = CloseHandle(h);
+        ok.then(|| String::from_utf16_lossy(&buf[..len as usize]).to_lowercase())
+    }
+}
+
+/// Vrai quand un jeu (surtout League of Legends en partie) est la fenêtre active :
+/// verrouille l'île en mode click-through sans agrandissement au survol.
+/// Note : LeagueClientUx.exe (sélection de champions) n'est PAS bloqué pour rester interactif.
+fn is_game_foreground(fullscreen: bool) -> bool {
+    if let Some(fg) = foreground_exe_lower() {
+        // Client LoL (champ select / lobby) : reste interactif
+        if fg.ends_with("\\leagueclientux.exe") || fg.ends_with("\\leagueclient.exe") {
+            return false;
+        }
+        // Partie League of Legends (plein écran OU fenêtré sans bordure) : toujours verrouillé
+        if fg.ends_with("\\league of legends.exe") {
+            return true;
+        }
+        // Tout autre jeu en cours au premier plan
+        if let Some(running) = crate::games::running_exe() {
+            if fg == running {
+                return true;
+            }
+            let fg_name = fg.rsplit('\\').next().unwrap_or("");
+            let run_name = running.rsplit('\\').next().unwrap_or("");
+            if !fg_name.is_empty() && fg_name == run_name {
+                return true;
+            }
+        }
+    }
+    fullscreen && crate::games::state().running.is_some()
 }

@@ -45,6 +45,7 @@ enum Launch {
 }
 
 static STATE: Lazy<Mutex<GameState>> = Lazy::new(Default::default);
+static RUNNING_EXE: Lazy<Mutex<Option<String>>> = Lazy::new(Default::default);
 static LAUNCH: Lazy<Mutex<HashMap<String, Launch>>> = Lazy::new(Default::default);
 /// jeux déjà résolus (nom, icône…), par chemin d'exe en minuscules
 static RESOLVED: Lazy<Mutex<HashMap<String, Option<(Game, Launch)>>>> = Lazy::new(Default::default);
@@ -52,6 +53,10 @@ static DISCORD: Lazy<Mutex<Option<DiscordIndex>>> = Lazy::new(Default::default);
 
 pub fn state() -> GameState {
     STATE.lock().clone()
+}
+
+pub fn running_exe() -> Option<String> {
+    RUNNING_EXE.lock().clone()
 }
 
 /// Lance (ou relance) un jeu connu.
@@ -113,6 +118,7 @@ pub fn start(app: AppHandle) {
                             log(&format!("jeu détecté : {}", g.name));
                             remember(&exe);
                         }
+                        *RUNNING_EXE.lock() = Some(exe.to_lowercase());
                         g.since = since;
                         g.last = now;
                         LAUNCH.lock().insert(g.key.clone(), l);
@@ -121,6 +127,7 @@ pub fn start(app: AppHandle) {
                     }
                     None => {
                         cur_key = None;
+                        *RUNNING_EXE.lock() = None;
                         st.running = None;
                         if st.last.is_none() {
                             st.last = last_played(&known);
