@@ -7,10 +7,15 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-4f7cff?style=flat-square&logo=windows11&logoColor=white" alt="Windows 10 | 11">
   <img src="https://img.shields.io/badge/fait%20en-Rust%20%2B%20Tauri-ff5c8a?style=flat-square&logo=rust&logoColor=white" alt="Rust + Tauri">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-4fd8c9?style=flat-square" alt="Licence MIT"></a>
+  <a href="https://wowisland.netlify.app"><img src="https://img.shields.io/badge/site-wowisland.netlify.app-30d158?style=flat-square" alt="Site web"></a>
 </p>
 
 <p align="center">
   <a href="README.md">English</a> · <b>Français</b>
+</p>
+
+<p align="center">
+  <a href="https://wowisland.netlify.app"><b>✨ L'essayer en direct dans ton navigateur : wowisland.netlify.app</b></a>
 </p>
 
 <p align="center">
