@@ -1,0 +1,242 @@
+{
+ "version": "16.24.1",
+ "runes": {
+  "Domination": "Domination",
+  "Electrocute": "Électrocution",
+  "DarkHarvest": "Moisson noire",
+  "HailOfBlades": "Déluge de lames",
+  "CheapShot": "Coup bas",
+  "TasteOfBlood": "Goût du sang",
+  "SuddenImpact": "Ruée offensive",
+  "SixthSense": "Sixième sens",
+  "GrislyMementos": "Souvenirs épouvantables",
+  "DeepWard": "Balise de profondeur",
+  "TreasureHunter": "Chasseur de trésors",
+  "RelentlessHunter": "Chasseur acharné",
+  "UltimateHunter": "Chasseur ultime",
+  "Inspiration": "Inspiration",
+  "GlacialAugment": "Optimisation glaciale",
+  "UnsealedSpellbook": "Grimoire déchaîné",
+  "FirstStrike": "Premier coup",
+  "HextechFlashtraption": "Canaliportation Hextech",
+  "MagicalFootwear": "Chaussures magiques",
+  "CashBack": "Remise immédiate",
+  "PerfectTiming": "Triple tonique",
+  "TimeWarpTonic": "Philtre de chronodistorsion",
+  "BiscuitDelivery": "Livraison de biscuits",
+  "CosmicInsight": "Savoir cosmique",
+  "ApproachVelocity": "Vitesse d'approche",
+  "JackOfAllTrades": "Polyvalence",
+  "Precision": "Précision",
+  "PressTheAttack": "Attaque soutenue",
+  "LethalTempo": "Tempo mortel",
+  "FleetFootwork": "Jeu de jambes",
+  "Conqueror": "Conquérant",
+  "AbsorbLife": "Absorption vitale",
+  "Triumph": "Triomphe",
+  "PresenceOfMind": "Présence d'esprit",
+  "LegendAlacrity": "Légende : alacrité",
+  "LegendHaste": "Légende : accélération",
+  "LegendBloodline": "Légende : sangsue",
+  "CoupDeGrace": "Coup de grâce",
+  "CutDown": "Abattage",
+  "LastStand": "Baroud d'honneur",
+  "Resolve": "Volonté",
+  "GraspOfTheUndying": "Poigne de l'immortel",
+  "Aftershock": "Après-coup",
+  "Guardian": "Gardien",
+  "Demolish": "Démolition",
+  "FontOfLife": "Fontaine de vie",
+  "ShieldBash": "Coup de bouclier",
+  "Conditioning": "Conditionnement",
+  "SecondWind": "Second souffle",
+  "BonePlating": "Plaque d'os",
+  "Overgrowth": "Surcroissance",
+  "Revitalize": "Revitalisation",
+  "Unflinching": "Inébranlable",
+  "Sorcery": "Sorcellerie",
+  "SummonAery": "Invocation d'Aery",
+  "ArcaneComet": "Comète arcanique",
+  "PhaseRush": "Assaut du maraudeur",
+  "DeathfireTouch": "Toucher de feu mortel",
+  "NullifyingOrb": "Arcaniste axiomatique",
+  "ManaflowBand": "Ruban de mana",
+  "NimbusCloak": "Manteau nuageux",
+  "Transcendence": "Transcendance",
+  "Celerity": "Célérité",
+  "AbsoluteFocus": "Concentration absolue",
+  "Scorch": "Brûlure",
+  "Waterwalking": "Marche sur l'eau",
+  "GatheringStorm": "Tempête menaçante"
+ },
+ "items": {
+  "1055": "Lame de Doran",
+  "2003": "Potion de soin",
+  "3047": "Coques en acier",
+  "3053": "Gage de Sterak",
+  "3065": "Visage spirituel",
+  "3071": "Couperet noir",
+  "3078": "Force de la trinité",
+  "3111": "Sandales de Mercure",
+  "3340": "Balise camouflée",
+  "3742": "Plaque du mort",
+  "6631": "Estropieur"
+ },
+ "champs": {
+  "Darius": "Darius",
+  "Sett": "Sett",
+  "Mordekaiser": "Mordekaiser",
+  "Garen": "Garen",
+  "Fiora": "Fiora",
+  "Camille": "Camille",
+  "Aatrox": "Aatrox",
+  "Renekton": "Renekton",
+  "Jax": "Jax",
+  "Malphite": "Malphite",
+  "Ornn": "Ornn",
+  "Riven": "Riven",
+  "KSante": "K'Santé",
+  "Gwen": "Gwen",
+  "Illaoi": "Illaoi",
+  "Volibear": "Volibear",
+  "Nasus": "Nasus",
+  "Shen": "Shen",
+  "LeeSin": "Lee Sin",
+  "Ahri": "Ahri",
+  "Jinx": "Jinx",
+  "Thresh": "Thresh",
+  "Vi": "Vi",
+  "Syndra": "Syndra",
+  "Kaisa": "Kai'Sa",
+  "Nautilus": "Nautilus"
+ },
+ "trees": [
+  {
+   "key": "Domination",
+   "slots": [
+    [
+     "Electrocute",
+     "DarkHarvest",
+     "HailOfBlades"
+    ],
+    [
+     "CheapShot",
+     "TasteOfBlood",
+     "SuddenImpact"
+    ],
+    [
+     "SixthSense",
+     "GrislyMementos",
+     "DeepWard"
+    ],
+    [
+     "TreasureHunter",
+     "RelentlessHunter",
+     "UltimateHunter"
+    ]
+   ]
+  },
+  {
+   "key": "Inspiration",
+   "slots": [
+    [
+     "GlacialAugment",
+     "UnsealedSpellbook",
+     "FirstStrike"
+    ],
+    [
+     "HextechFlashtraption",
+     "MagicalFootwear",
+     "CashBack"
+    ],
+    [
+     "PerfectTiming",
+     "TimeWarpTonic",
+     "BiscuitDelivery"
+    ],
+    [
+     "CosmicInsight",
+     "ApproachVelocity",
+     "JackOfAllTrades"
+    ]
+   ]
+  },
+  {
+   "key": "Precision",
+   "slots": [
+    [
+     "PressTheAttack",
+     "LethalTempo",
+     "FleetFootwork",
+     "Conqueror"
+    ],
+    [
+     "AbsorbLife",
+     "Triumph",
+     "PresenceOfMind"
+    ],
+    [
+     "LegendAlacrity",
+     "LegendHaste",
+     "LegendBloodline"
+    ],
+    [
+     "CoupDeGrace",
+     "CutDown",
+     "LastStand"
+    ]
+   ]
+  },
+  {
+   "key": "Resolve",
+   "slots": [
+    [
+     "GraspOfTheUndying",
+     "Aftershock",
+     "Guardian"
+    ],
+    [
+     "Demolish",
+     "FontOfLife",
+     "ShieldBash"
+    ],
+    [
+     "Conditioning",
+     "SecondWind",
+     "BonePlating"
+    ],
+    [
+     "Overgrowth",
+     "Revitalize",
+     "Unflinching"
+    ]
+   ]
+  },
+  {
+   "key": "Sorcery",
+   "slots": [
+    [
+     "SummonAery",
+     "ArcaneComet",
+     "PhaseRush",
+     "DeathfireTouch"
+    ],
+    [
+     "NullifyingOrb",
+     "ManaflowBand",
+     "NimbusCloak"
+    ],
+    [
+     "Transcendence",
+     "Celerity",
+     "AbsoluteFocus"
+    ],
+    [
+     "Scorch",
+     "Waterwalking",
+     "GatheringStorm"
+    ]
+   ]
+  }
+ ]
+}

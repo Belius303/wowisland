@@ -3,3 +3,5 @@
 /.claude
 /dev/real-view.*
 *.log
+/website/_site
+.netlify

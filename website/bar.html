@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr" data-size="l">
+<head>
+<meta charset="utf-8">
+<title>WowIsland Bar</title>
+<link rel="stylesheet" href="../ui/bar.css">
+<style>
+  /* même schéma que la page qui l'embarque (sinon le navigateur peint l'iframe en blanc) */
+  :root { color-scheme: dark; }
+  html, body { background: transparent; }
+  body.wall { background-position: 0 0; background-size: 100% 100%; }
+  /* la barre déplacée dans le labo : ses menus suivent */
+  #bar { translate: var(--dx, 0px) var(--dy, 0px); }
+  #pop, #peek { translate: 0 var(--dy, 0px); }
+  #edit { translate: var(--dx, 0px) var(--dy, 0px); }
+</style>
+</head>
+<body>
+<!-- La vraie barre WowIsland (ui/bar.js), nourrie par le site au lieu du backend Rust. -->
+<svg class="defs" width="0" height="0" aria-hidden="true">
+  <linearGradient id="lg-blood" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="#ff5a6b"/><stop offset=".45" stop-color="#e0112f"/><stop offset="1" stop-color="#5a0612"/></linearGradient>
+  <linearGradient id="lg-blue" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="#8fe0ff"/><stop offset=".5" stop-color="#3aa8ff"/><stop offset="1" stop-color="#1665e0"/></linearGradient>
+  <linearGradient id="lg-white" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dfe4ee"/></linearGradient>
+</svg>
+
+<div id="pop" class="pop hide"></div>
+<div id="peek" class="peek hide"></div>
+<div id="tip" class="tip"></div>
+
+<div id="bar">
+  <div class="glass"><div class="gw"></div><div class="tint"></div></div>
+  <div class="rim"></div>
+  <div class="igl" id="igl"></div>
+  <div class="row" id="row"></div>
+</div>
+
+<div id="edit" class="editbar hide">
+  <button id="e-add"></button><button id="e-set"></button><button id="e-done" class="pri"></button>
+</div>
+
+<script>
+const NAME = new URLSearchParams(location.search).get('name') || 'bar';
+const HOST = (() => { try { return parent.WI.bars[NAME]; } catch { return null; } })();
+const BUS = {};
+window.emitBar = (n, p) => (BUS[n] || []).forEach((f) => f({ payload: p }));
+let RECTS = [];
+window.__TAURI__ = {
+  core: { invoke: async (c, a = {}) => {
+    if (c === 'bar_rects') { RECTS = a.rects || []; return; }
+    const r = HOST ? HOST.invoke(c, a) : undefined;
+    if (r !== undefined) return r;
+    return typeof demoInvoke === 'function' ? demoInvoke(c, a) : null;
+  } },
+  event: { listen: async (n, f) => { (BUS[n] = BUS[n] || []).push(f); return () => {}; } },
+};
+</script>
+<script src="../ui/i18n-en.js"></script>
+<script src="../ui/i18n.js"></script>
+<script src="../ui/bar-common.js"></script>
+<script src="../ui/liquid-glass.js"></script>
+<script src="../ui/bar.js"></script>
+<script>
+/* Petite API pour le site (S, applyPrefs, layoutGlass… sont les vrais de bar.js). */
+window.BAR = {
+  prefs: () => JSON.parse(JSON.stringify(S.p)),
+  apply(p) { applyPrefs(p, true); savePrefs(); },
+  setWall(url) {
+    document.body.classList.toggle('wall', !!(HOST && HOST.paintWall));
+    if (HOST && HOST.paintWall) document.body.style.backgroundImage = `url("${url}")`;
+    S.wall = url; layoutGlass();
+  },
+  move(dx, dy) {
+    const st = document.documentElement.style;
+    st.setProperty('--dx', dx + 'px'); st.setProperty('--dy', dy + 'px');
+    layoutGlass();
+  },
+  rect: () => document.getElementById('bar').getBoundingClientRect(),
+  edit: (on) => setEditing(on),
+  editing: () => editing(),
+  add: (kind) => addItem(kind),
+  remove: (id) => removeItem(id),
+  has: (kind) => finalItems().includes(kind),
+  closePop() { closePop(); peekHide(); },
+  // zones cliquables : la barre, ses menus, la barre d'édition (le reste laisse passer les clics)
+  hit(x, y) {
+    const inR = (r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    if (inR(document.getElementById('bar').getBoundingClientRect())) return true;
+    for (const id of ['pop', 'peek', 'edit']) { const el = document.getElementById(id); if (!el.classList.contains('hide') && inR(el.getBoundingClientRect())) return true; }
+    return RECTS.some((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+  },
+};
+if (HOST && HOST.passthrough) {
+  document.addEventListener('pointermove', (e) => { if (!e.buttons && !BAR.hit(e.clientX, e.clientY)) HOST.release(); }, { passive: true });
+  document.addEventListener('pointerleave', () => HOST.release());
+}
+HOST && HOST.ready && HOST.ready(window);
+</script>
+</body>
+</html>

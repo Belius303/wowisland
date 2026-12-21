@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WowIsland · La Dynamic Island pour Windows</title>
+<meta name="description" content="Ta musique et ses paroles, tes codes de connexion déjà copiés, tes notifications et tes téléchargements, dans une île en haut de ton écran. Gratuit, pour Windows 10 et 11.">
+<meta name="theme-color" content="#05050F">
+<meta property="og:type" content="website">
+<meta property="og:title" content="WowIsland · L’île qui manquait à Windows">
+<meta property="og:description" content="Ta musique et ses paroles, tes codes de connexion, tes notifications et tes téléchargements, au même endroit, en haut de ton écran.">
+<meta property="og:image" content="assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg">
+<link rel="icon" type="image/png" href="assets/img/favicon-64.png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cinzel:wght@600;700&family=Geist+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+    <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M4.04 4.05a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.12 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.12a.5.5 0 0 1-.95.06z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-vol" viewBox="0 0 24 24"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/></symbol>
+    <symbol id="i-vol-x" viewBox="0 0 24 24"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-min" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-max" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4.2" height="16" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 19V5L8 12z" fill="currentColor" stroke="none"/><path d="M6 5v14" stroke-width="2.4"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5v14l10-7z" fill="currentColor" stroke="none"/><path d="M18 5v14" stroke-width="2.4"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.97a4 4 0 0 0 3.3-1.7l5.46-8.6A4 4 0 0 1 16.03 6H22"/><path d="M2 6h1.97a4 4 0 0 1 3.3 1.7l.53.9"/><path d="M22 18h-5.97a4 4 0 0 1-3.3-1.7l-.53-.9"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4"/><path d="m15.4 6.5-6.8 4"/></symbol>
+    <symbol id="i-thumb" viewBox="0 0 24 24"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></symbol>
+    <symbol id="i-arrow-l" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+    <symbol id="i-arrow-r" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-reload" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-hash" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></symbol>
+    <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></symbol>
+    <symbol id="i-headset" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>
+    <symbol id="i-hangup" viewBox="0 0 24 24"><path d="M10.7 13.3a16 16 0 0 0 3.4 2.6l1.3-1.3a2 2 0 0 1 2.1-.4 12.8 12.8 0 0 0 2.8.7A2 2 0 0 1 22 17v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7 12.8 12.8 0 0 0 .7 2.8 2 2 0 0 1-.5 2.1L8 9.9" transform="rotate(135 12 12)"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.8l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.8v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M11.5 2.3a.5.5 0 0 1 1 0l2.3 4.7a2 2 0 0 0 1.6 1.1l5.2.8a.5.5 0 0 1 .3.9l-3.8 3.7a2 2 0 0 0-.6 1.9l.9 5.2a.5.5 0 0 1-.8.5l-4.6-2.5a2 2 0 0 0-2 0L5 21.1a.5.5 0 0 1-.8-.5l.9-5.2a2 2 0 0 0-.6-1.9L.8 9.8a.5.5 0 0 1 .3-.9l5.2-.8A2 2 0 0 0 7.9 7z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-shrink" viewBox="0 0 24 24"><path d="m14 10 7-7M20 10h-6V4M3 21l7-7M4 14h6v6"/></symbol>
+    <symbol id="i-grow" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3 13.9 8.1 19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15v4M17 17h4"/></symbol>
+    <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-sword" viewBox="0 0 24 24"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/></symbol>
+    <symbol id="i-cross" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-cloud-sun" viewBox="0 0 24 24"><path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.95 12.7a4 4 0 0 0-5.67-5.2"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/></symbol>
+    <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></symbol>
+    <symbol id="i-asterisk" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+    <symbol id="i-sunrise" viewBox="0 0 24 24"><path d="M12 2v6M4.93 10.93l1.41 1.41M2 18h2M20 18h2M19.07 10.93l-1.41 1.41M22 22H2M8 6l4-4 4 4M16 18a4 4 0 0 0-8 0"/></symbol>
+    <symbol id="i-sprout" viewBox="0 0 24 24"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></symbol>
+  </defs>
+</svg>
+
+<!-- La vraie île de WowIsland (ui/ du dépôt), fixée en haut de la page -->
+<div id="topIsland" class="top-island" aria-label="WowIsland en direct" data-en-label="Live WowIsland"></div>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="WowIsland">
+    <img src="assets/img/icon.svg" alt="" width="34" height="34">
+    <span>WowIsland</span>
+  </a>
+  <div class="nav-actions">
+    <button class="lang sound-btn" type="button" data-sound aria-pressed="false" aria-label="Activer le son" data-en-label="Turn sound on"><svg class="i on-i"><use href="#i-vol"/></svg><svg class="i off-i"><use href="#i-vol-x"/></svg></button>
+    <button class="lang" id="langBtn" type="button" aria-label="Switch to English" data-en-label="Passer en français"><svg class="i"><use href="#i-globe"/></svg><span id="langLabel">EN</span></button>
+    <a class="btn btn-ghost btn-sm hide-md" href="https://github.com/Belius303/wowisland"><svg class="i"><use href="#i-github"/></svg>GitHub</a>
+    <a class="btn btn-light btn-sm" href="#download"><svg class="i"><use href="#i-download"/></svg><span data-en="Download">Télécharger</span></a>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ============ HERO ============ -->
+<section class="hero" id="hero">
+  <canvas class="hero-gl" id="heroGl" aria-hidden="true"></canvas>
+  <div class="hero-noise" aria-hidden="true"></div>
+
+  <div class="hero-notes container" aria-hidden="true">
+    <div class="note note-left reveal">
+      <span class="mono-label" data-en="AT REST">AU REPOS</span>
+      <p data-en="A little pill at the top of the screen. It never gets in the way of your clicks.">Une petite pilule en haut de l’écran. Elle ne gêne jamais tes clics.</p>
+      <svg class="note-curve" viewBox="0 0 120 60"><path d="M2 58 C 40 58, 70 40, 118 4"/></svg>
+    </div>
+    <div class="note note-right reveal" style="--d:1">
+      <span class="mono-label"><svg class="i"><use href="#i-pointer"/></svg><span data-en="ON HOVER">AU SURVOL</span></span>
+      <p data-en="It opens up: your music, its lyrics and all your shortcuts. Try it, up there.">Elle s’ouvre : ta musique, ses paroles et tous tes raccourcis. Essaie, juste là-haut.</p>
+      <svg class="note-curve flip" viewBox="0 0 120 60"><path d="M2 58 C 40 58, 70 40, 118 4"/></svg>
+    </div>
+  </div>
+
+  <div class="hero-content container">
+    <a class="chip reveal" href="#lol"><span class="dot"></span><span data-en="New · a League of Legends coach">Nouveau · un coach League of Legends</span></a>
+    <h1 class="hero-title reveal" style="--d:1" data-en-html="The island Windows<br>was missing.">L’île qui manquait<br>à Windows.</h1>
+    <p class="hero-sub reveal" style="--d:2" data-en="Your music and its lyrics, your sign-in codes already copied, your notifications, your downloads. It all lands in the same place, at the top of your screen.">Ta musique et ses paroles, tes codes de connexion déjà copiés, tes notifications, tes téléchargements. Tout arrive au même endroit, en haut de ton écran.</p>
+    <div class="hero-ctas reveal" style="--d:3">
+      <a class="btn btn-light btn-lg" href="https://github.com/Belius303/wowisland/releases/latest/download/WowIsland.exe"><svg class="i"><use href="#i-download"/></svg><span data-en="Download WowIsland">Télécharger WowIsland</span></a>
+      <a class="btn btn-ghost btn-lg" href="#demo"><svg class="i"><use href="#i-pointer"/></svg><span data-en="Try it here">L’essayer ici</span></a>
+    </div>
+    <p class="hero-meta mono reveal" style="--d:4" data-en="Free · Windows 10 and 11 · open source">Gratuit · Windows 10 et 11 · open source</p>
+  </div>
+</section>
+
+<!-- ============ DÉMO : UN VRAI BUREAU ============ -->
+<section class="section demo-section" id="demo">
+  <div class="container section-head">
+    <div>
+      <p class="eyebrow reveal" style="--c:#4FD8C9" data-en="LIVE DEMO">DÉMO EN DIRECT</p>
+      <h2 class="reveal" style="--d:1" data-en-html="Your desktop,<br>with the island.">Ton bureau,<br>avec l’île.</h2>
+      <p class="section-intro reveal" style="--d:2" data-en="Play a song, copy a link, get a code: the island reacts just like on your PC. The windows are simulated, the island and the taskbar are the real ones.">Lance une chanson, copie un lien, reçois un code : l’île réagit comme sur ton PC. Les fenêtres sont simulées, l’île et la barre sont les vraies.</p>
+    </div>
+    <div class="demo-side reveal" style="--d:3">
+      <button class="sound-pill" type="button" data-sound aria-pressed="false"><svg class="i on-i"><use href="#i-vol"/></svg><svg class="i off-i"><use href="#i-vol-x"/></svg><span class="on-i" data-en="Sound on">Son activé</span><span class="off-i" data-en="Turn the sound on">Activer le son</span></button>
+      <p class="demo-hint"><svg class="i"><use href="#i-sparkle"/></svg><span data-en="Everything is clickable, nothing is saved">Tout est cliquable, rien n’est enregistré</span></p>
+    </div>
+  </div>
+
+  <div class="stage-wrap desk-wrap reveal" id="deskWrap" style="--w:1280;--h:800">
+    <div class="desk stage" id="desk">
+      <div class="desk-wall" aria-hidden="true"></div>
+
+      <!-- icônes du bureau -->
+      <div class="desk-icons" role="toolbar" aria-label="Bureau" data-en-label="Desktop">
+        <button class="dicon" data-open="spotify"><img src="assets/apps/spotify.png" alt=""><span>Spotify</span></button>
+        <button class="dicon" data-open="youtube"><img src="assets/apps/youtube.png" alt=""><span>YouTube</span></button>
+        <button class="dicon" data-open="discord"><img src="assets/apps/discord-app.png" alt=""><span>Discord</span></button>
+        <button class="dicon" data-open="gmail"><img src="assets/apps/gmail.png" alt=""><span>Gmail</span><i class="dbadge" id="gmailBadge" hidden>1</i></button>
+        <button class="dicon" data-open="steam"><img src="assets/apps/steam.png" alt=""><span>Steam</span></button>
+        <button class="dicon" data-open="notepad"><img src="assets/apps/notepad.png" alt=""><span data-en="Notepad">Bloc-notes</span></button>
+        <button class="dicon" data-open="league"><img src="assets/apps/league.png" alt=""><span>League of Legends</span></button>
+        <button class="dicon" data-open="trash"><img src="assets/apps/recycle-bin.png" alt=""><span data-en="Recycle Bin">Corbeille</span></button>
+      </div>
+
+      <!-- post-it des choses à essayer -->
+      <aside class="sticky" id="sticky" aria-label="À essayer" data-en-label="Things to try">
+        <h3><span data-en="Try it">À essayer</span> <svg class="i"><use href="#i-sparkle"/></svg></h3>
+        <ul>
+          <li data-m="music" data-go="spotify"><i></i><span data-en="Play a song on Spotify">Lance un titre sur Spotify</span></li>
+          <li data-m="yt" data-go="youtube"><i></i><span data-en="Copy a YouTube video link">Copie le lien d’une vidéo YouTube</span></li>
+          <li data-m="steam" data-go="steam"><i></i><span data-en="Sign in to Steam (code by email)">Connecte-toi à Steam (code par mail)</span></li>
+          <li data-m="discord" data-go="discord"><i></i><span data-en="Join the voice chat on Discord">Rejoins le vocal sur Discord</span></li>
+          <li data-m="notes" data-go="notepad"><i></i><span data-en="Copy some text from Notepad">Copie un texte du Bloc-notes</span></li>
+          <li data-m="league" data-go="league"><i></i><span data-en="Launch a League game">Lance une partie de League</span></li>
+          <li data-m="hover"><i></i><span data-en="Hover the island">Survole l’île</span></li>
+        </ul>
+        <p class="sticky-done" hidden data-en="All done! That’s WowIsland.">Tout est fait ! C’est ça, WowIsland.</p>
+      </aside>
+
+      <!-- ===== Spotify ===== -->
+      <section class="win w-spotify" data-app="spotify" data-exe="spotify" data-title="Spotify Premium" style="--x:112px;--y:52px;--ww:560px;--wh:540px" hidden>
+        <header class="tbar"><img src="assets/apps/spotify.png" alt=""><span class="ttl">Spotify</span><div class="wctl"><button data-w="min" aria-label="Réduire"><svg class="i"><use href="#i-min"/></svg></button><button data-w="max" aria-label="Agrandir"><svg class="i"><use href="#i-max"/></svg></button><button data-w="close" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div></header>
+        <div class="sp-body">
+          <nav class="sp-side">
+            <a class="on"><svg class="i"><use href="#i-home"/></svg><span data-en="Home">Accueil</span></a>
+            <a><svg class="i"><use href="#i-search"/></svg><span data-en="Search">Rechercher</span></a>
+            <a><svg class="i"><use href="#i-library"/></svg><span data-en="Your Library">Bibliothèque</span></a>
+            <p class="sp-cap">PLAYLISTS</p>
+            <div class="sp-pl on"><img src="assets/img/cover-already-there.webp" alt=""><span data-en="Free & synced">Libre &amp; synchro</span></div>
+            <div class="sp-pl"><img src="assets/img/cover-waiting.webp" alt=""><span data-en="Code & coffee">Code &amp; café</span></div>
+            <div class="sp-pl"><img src="assets/img/cover-crazy-glue.webp" alt=""><span data-en="Sunday">Dimanche</span></div>
+            <div class="sp-pl"><img src="assets/img/cover-gravity.webp" alt=""><span data-en="Orbits">Orbites</span></div>
+          </nav>
+          <div class="sp-main">
+            <div class="sp-head">
+              <img src="assets/img/cover-already-there.webp" alt="">
+              <div><p class="sp-kind">PLAYLIST</p><h4 data-en="Free & synced">Libre &amp; synchro</h4><p class="sp-by"><b>Josh Woodward</b> · <span data-en="3 songs · free music (CC BY)">3 titres · musique libre (CC BY)</span></p></div>
+            </div>
+            <div class="sp-acts">
+              <button class="sp-big" data-sp="toggle" aria-label="Lecture"><svg class="i sp-pl-i"><use href="#i-play"/></svg><svg class="i sp-pa-i"><use href="#i-pause"/></svg></button>
+              <button data-sp="shuffle" aria-label="Aléatoire"><svg class="i"><use href="#i-shuffle"/></svg></button>
+              <button data-sp="like" aria-label="J’aime"><svg class="i"><use href="#i-heart"/></svg></button>
+              <button aria-label="Plus"><svg class="i"><use href="#i-more"/></svg></button>
+              <button class="sp-mute" data-sound><svg class="i"><use href="#i-vol-x"/></svg><span data-en="Turn sound on">Activer le son</span></button>
+            </div>
+            <ol class="sp-tracks" id="spTracks"></ol>
+          </div>
+        </div>
+        <footer class="sp-now">
+          <div class="sp-cur"><img id="spArt" src="assets/img/cover-already-there.webp" alt=""><div><b id="spTitle">Already There</b><span>Josh Woodward</span></div><svg class="i sp-liked"><use href="#i-heart"/></svg></div>
+          <div class="sp-ctl">
+            <div class="sp-btns">
+              <button data-sp="shuffle" aria-label="Aléatoire"><svg class="i"><use href="#i-shuffle"/></svg></button>
+              <button data-sp="prev" aria-label="Précédent"><svg class="i"><use href="#i-prev"/></svg></button>
+              <button class="sp-pp" data-sp="toggle" aria-label="Lecture"><svg class="i sp-pl-i"><use href="#i-play"/></svg><svg class="i sp-pa-i"><use href="#i-pause"/></svg></button>
+              <button data-sp="next" aria-label="Suivant"><svg class="i"><use href="#i-next"/></svg></button>
+              <button data-sp="repeat" class="on" aria-label="Répéter"><svg class="i"><use href="#i-repeat"/></svg></button>
+            </div>
+            <div class="sp-prog"><span id="spPos">0:46</span><div class="sp-bar" id="spBar"><i></i></div><span id="spDur">3:41</span></div>
+          </div>
+          <div class="sp-vol"><button data-sound aria-label="Son"><svg class="i on-i"><use href="#i-vol"/></svg><svg class="i off-i"><use href="#i-vol-x"/></svg></button><input type="range" id="spVol" min="0" max="100" value="80" aria-label="Volume"></div>
+        </footer>
+      </section>
+
+      <!-- ===== Zen Browser : YouTube ===== -->
+      <section class="win w-zen w-youtube" data-app="youtube" data-exe="zen" style="--x:470px;--y:160px;--ww:506px;--wh:520px" hidden>
+        <header class="tbar"><img src="assets/apps/zen-browser-dark.png" alt=""><span class="ttl" id="ytWinTitle">YouTube — Zen Browser</span><div class="wctl"><button data-w="min" aria-label="Réduire"><svg class="i"><use href="#i-min"/></svg></button><button data-w="max" aria-label="Agrandir"><svg class="i"><use href="#i-max"/></svg></button><button data-w="close" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div></header>
+        <div class="zen-bar"><svg class="i"><use href="#i-arrow-l"/></svg><svg class="i"><use href="#i-arrow-r"/></svg><svg class="i"><use href="#i-reload"/></svg><label class="zen-url"><svg class="i"><use href="#i-lock"/></svg><input id="ytUrl" readonly spellcheck="false" aria-label="Adresse" data-en-label="Address"></label></div>
+        <div class="yt">
+          <div class="yt-top"><img src="assets/apps/youtube-wordmark.png" alt="YouTube" class="yt-logo"><div class="yt-search"><svg class="i"><use href="#i-search"/></svg><span data-en="Search">Rechercher</span></div></div>
+          <div class="yt-cols">
+            <div class="yt-main">
+              <div class="yt-player" id="ytPlayer">
+                <img id="ytThumb" src="assets/img/thumb-bike.webp" alt="">
+                <div class="yt-pc"><div class="yt-prog"><i id="ytProg"></i></div><div class="yt-pcb"><button id="ytPlay" aria-label="Lecture"><svg class="i yt-pl-i"><use href="#i-play"/></svg><svg class="i yt-pa-i"><use href="#i-pause"/></svg></button><svg class="i"><use href="#i-next"/></svg><svg class="i"><use href="#i-vol-x"/></svg><span class="mono" id="ytTime">1:48 / 4:52</span></div></div>
+              </div>
+              <h4 id="ytTitle"></h4>
+              <div class="yt-row">
+                <span class="yt-av" id="ytAv">T</span><div class="yt-ch"><b id="ytCh"></b><span id="ytSubs"></span></div>
+                <button class="yt-sub" id="ytSub" data-en="Subscribe">S’abonner</button>
+              </div>
+              <div class="yt-acts">
+                <button class="yt-chip" id="ytLike"><svg class="i"><use href="#i-thumb"/></svg><span id="ytLikes">12 k</span></button>
+                <button class="yt-chip" id="ytShare"><svg class="i"><use href="#i-share"/></svg><span data-en="Share">Partager</span></button>
+                <button class="yt-chip hot" id="ytCopy"><svg class="i"><use href="#i-link"/></svg><span data-en="Copy link">Copier le lien</span></button>
+              </div>
+              <div class="yt-share" id="ytSharePop" hidden>
+                <b data-en="Share">Partager</b>
+                <div class="yt-share-url"><input id="ytShareUrl" readonly aria-label="Lien" data-en-label="Link"><button id="ytShareCopy" data-en="Copy">Copier</button></div>
+              </div>
+            </div>
+            <ul class="yt-side" id="ytSide"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Zen Browser : Gmail ===== -->
+      <section class="win w-zen w-gmail" data-app="gmail" data-exe="zen" style="--x:250px;--y:120px;--ww:640px;--wh:440px" hidden>
+        <header class="tbar"><img src="assets/apps/zen-browser-dark.png" alt=""><span class="ttl" data-en="Inbox — Gmail — Zen Browser">Boîte de réception — Gmail — Zen Browser</span><div class="wctl"><button data-w="min" aria-label="Réduire"><svg class="i"><use href="#i-min"/></svg></button><button data-w="max" aria-label="Agrandir"><svg class="i"><use href="#i-max"/></svg></button><button data-w="close" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div></header>
+        <div class="zen-bar"><svg class="i"><use href="#i-arrow-l"/></svg><svg class="i"><use href="#i-arrow-r"/></svg><svg class="i"><use href="#i-reload"/></svg><label class="zen-url"><svg class="i"><use href="#i-lock"/></svg><input value="https://mail.google.com/mail/u/0/#inbox" readonly aria-label="Adresse" data-en-label="Address"></label></div>
+        <div class="gm">
+          <aside class="gm-side">
+            <div class="gm-logo"><img src="assets/apps/gmail.png" alt=""><span>Gmail</span></div>
+            <button class="gm-new"><svg class="i"><use href="#i-pen"/></svg><span data-en="Compose">Nouveau message</span></button>
+            <a class="on"><svg class="i"><use href="#i-inbox"/></svg><span data-en="Inbox">Boîte de réception</span><b id="gmCount">2</b></a>
+            <a><svg class="i"><use href="#i-star"/></svg><span data-en="Starred">Suivis</span></a>
+            <a><svg class="i"><use href="#i-send"/></svg><span data-en="Sent">Envoyés</span></a>
+          </aside>
+          <ul class="gm-list" id="gmList">
+            <li class="unread"><b>Inès</b><span><b data-en="Saturday?">Samedi ?</b> <span data-en="— Are we still on for the movies? I’ll book the seats">— On se fait toujours le ciné ? Je réserve les places</span></span><time>10:24</time></li>
+            <li class="unread"><b>Zen Browser</b><span><b data-en="Your weekly recap">Ton récap de la semaine</b> <span data-en="— 3 new spaces, 42 tabs closed for you">— 3 nouveaux espaces, 42 onglets fermés pour toi</span></span><time data-en="Yesterday">Hier</time></li>
+            <li><b>GitHub</b><span><b data-en="[wowisland] New star">[wowisland] Nouvelle étoile</b> <span data-en="— someone starred your repository">— quelqu’un a ajouté ton dépôt aux favoris</span></span><time>19 déc.</time></li>
+            <li><b>Spotify</b><span><b data-en="Your 2026 Wrapped is here">Ton Wrapped 2026 est là</b> <span data-en="— 4,218 minutes of music this year">— 4 218 minutes de musique cette année</span></span><time>2 déc.</time></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ===== Steam : connexion ===== -->
+      <section class="win w-steam" data-app="steam" data-exe="steam" data-title="Steam" style="--x:390px;--y:190px;--ww:460px;--wh:350px" hidden>
+        <header class="tbar"><img src="assets/apps/steam.png" alt=""><span class="ttl" data-en="Sign in to Steam">Connexion à Steam</span><div class="wctl"><button data-w="min" aria-label="Réduire"><svg class="i"><use href="#i-min"/></svg></button><button data-w="close" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div></header>
+        <div class="st" id="steamBox">
+          <div class="st-step" data-step="login">
+            <p class="st-cap" data-en="SIGN IN WITH ACCOUNT NAME">SE CONNECTER AVEC LE NOM DU COMPTE</p>
+            <input class="st-in" value="toi_et_ton_ile" readonly aria-label="Nom du compte" data-en-label="Account name">
+            <p class="st-cap">MOT DE PASSE</p>
+            <input class="st-in" type="password" value="motdepasse" readonly aria-label="Mot de passe" data-en-label="Password">
+            <button class="st-go" id="steamLogin" data-en="Sign in">Se connecter</button>
+          </div>
+          <div class="st-step" data-step="code" hidden>
+            <p class="st-big" data-en="Enter the code sent to your email">Entre le code envoyé par e-mail</p>
+            <p class="st-small" id="steamWait" data-en="Sending the code…">Envoi du code…</p>
+            <div class="st-code"><input id="steamCode" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Code Steam Guard" placeholder="•••••"><button id="steamPaste" data-en="Paste">Coller</button></div>
+            <p class="st-hint" data-en="Tip: the island has already copied it, just paste (Ctrl+V).">Astuce : l’île l’a déjà copié, il suffit de coller (Ctrl+V).</p>
+          </div>
+          <div class="st-step" data-step="ok" hidden>
+            <div class="st-ok"><svg class="i"><use href="#i-check"/></svg></div>
+            <p class="st-big" data-en="Signed in!">Connecté !</p>
+            <p class="st-small" data-en="No need to open your mailbox: the island brought you the code.">Pas besoin d’ouvrir ta boîte mail : l’île t’a apporté le code.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Discord ===== -->
+      <section class="win w-discord" data-app="discord" data-exe="discord" data-title="#général — Discord" style="--x:170px;--y:130px;--ww:680px;--wh:460px" hidden>
+        <header class="tbar"><img src="assets/apps/discord-app.png" alt=""><span class="ttl">Discord</span><div class="wctl"><button data-w="min" aria-label="Réduire"><svg class="i"><use href="#i-min"/></svg></button><button data-w="max" aria-label="Agrandir"><svg class="i"><use href="#i-max"/></svg></button><button data-w="close" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div></header>
+        <div class="dc">
+          <nav class="dc-rail"><span class="dc-home"><img src="assets/apps/discord.png" alt=""></span><i></i><span class="dc-g on" style="--g:linear-gradient(135deg,#ff6a88,#8a5cff)">LT</span><span class="dc-g" style="--g:linear-gradient(135deg,#3ecf8e,#1f8fbf)">CF</span><span class="dc-g" style="--g:linear-gradient(135deg,#f0a35e,#e8556d)">RL</span></nav>
+          <aside class="dc-ch">
+            <h5 data-en="The crew">La team</h5>
+            <p class="dc-cap" data-en="TEXT CHANNELS">SALONS TEXTUELS</p>
+            <a class="on"><svg class="i"><use href="#i-hash"/></svg><span data-en="general">général</span></a>
+            <a><svg class="i"><use href="#i-hash"/></svg><span>clips</span></a>
+            <p class="dc-cap" data-en="VOICE CHANNELS">SALONS VOCAUX</p>
+            <button class="dc-voice" id="dcJoin"><svg class="i"><use href="#i-speaker"/></svg><span data-en="⭐ · The regulars">⭐ · Les actifs</span></button>
+            <ul class="dc-members" id="dcMembers"></ul>
+            <button class="dc-voice"><svg class="i"><use href="#i-speaker"/></svg><span>Ranked</span></button>
+            <div class="dc-rtc" id="dcRtc" hidden><div><b data-en="Voice connected">Vocal connecté</b><span data-en="⭐ · The regulars / The crew">⭐ · Les actifs / La team</span></div><button id="dcLeave" aria-label="Quitter" data-en-label="Leave"><svg class="i"><use href="#i-hangup"/></svg></button></div>
+            <div class="dc-me"><span class="dc-av" style="--g:linear-gradient(135deg,#5865f2,#9b84ff)">T</span><div><b data-en="You">Toi</b><span data-en="Online">En ligne</span></div><svg class="i"><use href="#i-mic"/></svg><svg class="i"><use href="#i-headset"/></svg><svg class="i"><use href="#i-gear"/></svg></div>
+          </aside>
+          <div class="dc-main">
+            <div class="dc-top"><svg class="i"><use href="#i-hash"/></svg><b data-en="general">général</b></div>
+            <ul class="dc-msgs" id="dcMsgs">
+              <li><span class="dc-av" style="--g:linear-gradient(135deg,#f0a35e,#e8556d)">L</span><div><b>Lucas <time data-en="Today at 20:41">Aujourd’hui à 20:41</time></b><p data-en="Shall we play a game at 9pm?">on lance une game vers 21h ?</p></div></li>
+              <li><span class="dc-av" style="--g:linear-gradient(135deg,#3ecf8e,#1f8fbf)">I</span><div><b>Inès <time data-en="Today at 20:43">Aujourd’hui à 20:43</time></b><p data-en="Yes! I’m in the voice channel, join us">grave, je suis dans le vocal, rejoins-nous</p></div></li>
+            </ul>
+            <div class="dc-input"><span data-en="Message #general">Envoyer un message dans #général</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Bloc-notes ===== -->
+      <section class="win w-notepad" data-app="notepad" data-exe="notepad" style="--x:560px;--y:300px;--ww:470px;--wh:320px" hidden>
+        <header class="tbar light"><img src="assets/apps/notepad.png" alt=""><span class="ttl" data-en="weekend.txt - Notepad">week-end.txt - Bloc-notes</span><div class="wctl"><button data-w="min" aria-label="Réduire"><svg class="i"><use href="#i-min"/></svg></button><button data-w="max" aria-label="Agrandir"><svg class="i"><use href="#i-max"/></svg></button><button data-w="close" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div></header>
+        <div class="np-menu"><span data-en="File">Fichier</span><span data-en="Edit">Modifier</span><span data-en="View">Affichage</span></div>
+        <textarea class="np-text" id="npText" spellcheck="false" aria-label="Texte" data-en-label="Text"></textarea>
+        <div class="np-status"><span>Ln 1, Col 1</span><span>100 %</span><span>Windows (CRLF)</span><span>UTF-8</span></div>
+      </section>
+
+      <!-- ===== League of Legends ===== -->
+      <section class="win w-league" data-app="league" data-exe="league" data-title="League of Legends" style="--x:250px;--y:140px;--ww:640px;--wh:380px" hidden>
+        <header class="tbar dark"><img src="assets/apps/league.png" alt=""><span class="ttl">League of Legends</span><div class="wctl"><button data-w="min" aria-label="Réduire"><svg class="i"><use href="#i-min"/></svg></button><button data-w="close" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div></header>
+        <div class="lc-client">
+          <div class="lc-nav"><button class="lc-play" id="lcPlay" data-en="PLAY">JOUER</button><span data-en="HOME">ACCUEIL</span><span>TFT</span><span data-en="CLASH">CLASH</span></div>
+          <div class="lc-hero"><img src="assets/lol/splash-Darius.jpg" alt=""><div><p data-en="RANKED SOLO/DUO">CLASSÉE SOLO/DUO</p><h5 id="lcState" data-en="Ready to play">Prêt à jouer</h5><span id="lcSub" data-en="The island will coach you as soon as champ select starts.">L’île te coachera dès la sélection des champions.</span><button class="lc-accept" id="lcAccept" hidden data-en="ACCEPT">ACCEPTER</button><a class="lc-more" id="lcMore" href="#lol" hidden data-en="See the full champ select below ↓">Voir toute la sélection plus bas ↓</a></div></div>
+        </div>
+      </section>
+
+      <!-- ===== Corbeille ===== -->
+      <section class="win w-trash" data-app="trash" data-exe="explorer" data-title="Corbeille" style="--x:420px;--y:260px;--ww:420px;--wh:250px" hidden>
+        <header class="tbar"><img src="assets/apps/recycle-bin.png" alt=""><span class="ttl" data-en="Recycle Bin">Corbeille</span><div class="wctl"><button data-w="min" aria-label="Réduire"><svg class="i"><use href="#i-min"/></svg></button><button data-w="close" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div></header>
+        <div class="trash-body"><img src="assets/apps/recycle-bin.png" alt=""><p data-en="The Recycle Bin is empty.">La corbeille est vide.</p></div>
+      </section>
+
+      <div class="desk-toast" id="deskToast" role="status"></div>
+      <div class="bar-layer" id="deskBar"></div>
+      <div class="stage-island" id="deskIsland"></div>
+    </div>
+  </div>
+  <p class="container stage-note" data-en="Music: Josh Woodward (CC BY 4.0) · lyrics: LRCLIB · videos, emails and messages are made up.">Musique : Josh Woodward (CC BY 4.0) · paroles : LRCLIB · vidéos, mails et messages inventés.</p>
+</section>
+
+<!-- ============ LA BARRE ============ -->
+<section class="section bar-section" id="bar">
+  <div class="container section-head">
+    <div>
+      <p class="eyebrow reveal" style="--c:#FF5C8A">WOWISLAND BAR</p>
+      <h2 class="reveal" style="--d:1" data-en-html="Your taskbar,<br>made of glass.">Ta barre des tâches,<br>en verre.</h2>
+      <p class="section-intro reveal" style="--d:2" data-en="It replaces the Windows one. Change its style and colors, and drag every item wherever you like. What you see below is the real bar.">Elle remplace celle de Windows. Change son style, ses couleurs, et glisse chaque élément où tu veux. Ce que tu vois en dessous, c’est la vraie barre.</p>
+    </div>
+  </div>
+
+  <div class="stage-wrap lab-wrap reveal" id="labWrap" style="--w:1360;--h:760">
+    <div class="lab stage" id="lab">
+      <div class="bar-layer" id="labBar"></div>
+
+      <!-- widgets -->
+      <div class="lab-panel shelf" id="shelf">
+        <header><div><b data-en="Widgets">Widgets</b><span data-en="Click to add them to the bar">Clique pour les ajouter à la barre</span></div><button class="lab-min" data-min="shelf" aria-label="Réduire" data-en-label="Minimize"><svg class="i"><use href="#i-shrink"/></svg></button></header>
+        <div class="shelf-grid" id="shelfGrid"></div>
+        <p class="shelf-foot" data-en="Tiles already in your bar are dimmed.">Les tuiles grisées sont déjà dans ta barre.</p>
+      </div>
+
+      <!-- personnaliser -->
+      <div class="lab-panel cust" id="cust">
+        <header><svg class="i"><use href="#i-sliders"/></svg><b data-en="Customize">Personnaliser</b><button class="lab-reset" id="labReset"><svg class="i"><use href="#i-reset"/></svg><span data-en="Reset">Réinitialiser</span></button><button class="lab-min" data-min="cust" aria-label="Réduire" data-en-label="Minimize"><svg class="i"><use href="#i-shrink"/></svg></button></header>
+        <div class="cust-body" id="custBody"></div>
+      </div>
+
+      <!-- panneaux réduits -->
+      <div class="lab-chips">
+        <button class="lab-chip" data-unmin="shelf" hidden><svg class="i"><use href="#i-edit"/></svg><span data-en="Widgets">Widgets</span></button>
+        <button class="lab-chip" data-unmin="cust" hidden><svg class="i"><use href="#i-sliders"/></svg><span data-en="Customize">Personnaliser</span></button>
+      </div>
+
+      <button class="lab-grip" id="labGrip" type="button"><svg class="i"><use href="#i-hand"/></svg><span data-en="Move the bar">Déplace la barre</span></button>
+      <button class="lab-center" id="labCenter" type="button" hidden><svg class="i"><use href="#i-reset"/></svg><span data-en="Put it back">Remettre en place</span></button>
+    </div>
+  </div>
+  <ul class="container lab-hints">
+    <li class="reveal"><svg class="i"><use href="#i-hand"/></svg><span data-en="Minimize the panels and move the bar around the wallpaper">Réduis les panneaux et promène la barre sur le fond</span></li>
+    <li class="reveal" style="--d:1"><svg class="i"><use href="#i-edit"/></svg><span data-en-html="<b>Rearrange</b>, then drag the icons wherever you like">Clique sur <b>Réorganiser</b>, puis glisse les icônes où tu veux</span></li>
+    <li class="reveal" style="--d:2"><svg class="i"><use href="#i-pointer"/></svg><span data-en="Everything in the bar works: menus, weather, quick settings">Tout marche dans la barre : menus, météo, réglages rapides</span></li>
+  </ul>
+</section>
+
+<!-- ============ COACH LOL ============ -->
+<section class="section lol-section" id="lol">
+  <div class="container section-head">
+    <div>
+      <p class="eyebrow reveal" style="--c:#C89B3C" data-en="LEAGUE OF LEGENDS COACH">COACH LEAGUE OF LEGENDS</p>
+      <h2 class="gold reveal" style="--d:1" data-en-html="It preps your game<br>while you pick.">Il prépare ta partie<br>pendant que tu choisis.</h2>
+      <p class="section-intro reveal" style="--d:2" data-en="During champ select, the island suggests a champion against your opponent and imports your runes by itself. In game, it tells you the right item at the right time.">Pendant la sélection, l’île te conseille un champion contre ton adversaire et importe tes runes toute seule. En jeu, elle te souffle le bon objet au bon moment.</p>
+    </div>
+  </div>
+
+  <div class="stage-wrap lol-wrap reveal" id="lolWrap" style="--w:1280;--h:650">
+    <div class="cs stage" id="cs">
+      <div class="cs-splash" id="csSplash"></div>
+      <header class="cs-top">
+        <div><h4 data-en="CHAMP SELECT">SÉLECTION DES CHAMPIONS</h4><span data-en="Ranked solo/duo · Summoner’s Rift">Classée solo/duo · Faille de l’invocateur</span></div>
+        <div class="cs-timer"><b id="csTime">30</b><span id="csPhase" data-en="PICK YOUR CHAMPION">CHOISIS TON CHAMPION</span><i id="csTimeBar"></i></div>
+        <div class="cs-bans"><span data-en="BANS">BANNIS</span><img src="assets/lol/champ-Fiora.png" alt="Fiora"><img src="assets/lol/champ-Camille.png" alt="Camille"><img src="assets/lol/champ-Riven.png" alt="Riven"><img src="assets/lol/champ-Illaoi.png" alt="Illaoi"></div>
+      </header>
+      <aside class="cs-team mine">
+        <h5 data-en="YOUR TEAM">TON ÉQUIPE</h5>
+        <div class="cs-slot me" id="csMe"><img id="csMeImg" src="assets/lol/champ-Darius.png" alt=""><div><small data-en="TOP">HAUT</small><b id="csMeName" data-en="Picking…">Choisit…</b><span data-en="You">Toi</span></div><div class="cs-spells"><img src="assets/lol/spell-SummonerFlash.png" alt="Flash"><img id="csSpell2" src="assets/lol/spell-SummonerTeleport.png" alt=""></div></div>
+        <div class="cs-slot"><img src="assets/lol/champ-LeeSin.png" alt=""><div><small>JUNGLE</small><b>Lee Sin</b><span>Lumen</span></div></div>
+        <div class="cs-slot"><img src="assets/lol/champ-Ahri.png" alt=""><div><small data-en="MID">MILIEU</small><b>Ahri</b><span>Kitsune</span></div></div>
+        <div class="cs-slot"><img src="assets/lol/champ-Jinx.png" alt=""><div><small data-en="BOTTOM">TIREUR</small><b>Jinx</b><span>Boom</span></div></div>
+        <div class="cs-slot"><img src="assets/lol/champ-Thresh.png" alt=""><div><small data-en="SUPPORT">SOUTIEN</small><b>Thresh</b><span data-en="Lantern">Lanterne</span></div></div>
+      </aside>
+      <aside class="cs-team theirs">
+        <h5 data-en="ENEMY TEAM">ÉQUIPE ADVERSE</h5>
+        <div class="cs-slot opp"><img src="assets/lol/champ-Garen.png" alt=""><div><small data-en="TOP">HAUT</small><b>Garen</b><span data-en="Your opponent">Ton adversaire</span></div></div>
+        <div class="cs-slot"><img src="assets/lol/champ-Vi.png" alt=""><div><small>JUNGLE</small><b>Vi</b><span data-en="Enemy">Adversaire</span></div></div>
+        <div class="cs-slot"><img src="assets/lol/champ-Syndra.png" alt=""><div><small data-en="MID">MILIEU</small><b>Syndra</b><span data-en="Enemy">Adversaire</span></div></div>
+        <div class="cs-slot"><img src="assets/lol/champ-Kaisa.png" alt=""><div><small data-en="BOTTOM">TIREUR</small><b>Kai’Sa</b><span data-en="Enemy">Adversaire</span></div></div>
+        <div class="cs-slot"><img src="assets/lol/champ-Nautilus.png" alt=""><div><small data-en="SUPPORT">SOUTIEN</small><b>Nautilus</b><span data-en="Enemy">Adversaire</span></div></div>
+      </aside>
+      <div class="cs-center">
+        <div class="cs-pick">
+          <div class="cs-filters"><svg class="i"><use href="#i-shield"/></svg><svg class="i"><use href="#i-sprout"/></svg><svg class="i"><use href="#i-sparkle"/></svg><svg class="i"><use href="#i-cross"/></svg><svg class="i"><use href="#i-heart"/></svg><label class="cs-search"><svg class="i"><use href="#i-search"/></svg><span data-en="Search">Rechercher</span></label></div>
+          <div class="cs-grid" id="csGrid"></div>
+          <button class="cs-lock" id="csLock" disabled data-en="LOCK IN">VERROUILLER</button>
+        </div>
+        <div class="cs-runes" id="csRunes">
+          <div class="cs-rt"><p data-en="RUNES">RUNES</p><b id="csRuneName">Darius · Haut</b><span class="cs-imported" id="csImported"><svg class="i"><use href="#i-check"/></svg><span data-en="Imported by the island">Importées par l’île</span></span></div>
+          <div class="cs-tree" id="csTree"></div>
+          <div class="cs-sp"><p data-en="SPELLS">SORTS</p><div><img src="assets/lol/spell-SummonerFlash.png" alt="Flash"><img id="csSpell2b" src="assets/lol/spell-SummonerTeleport.png" alt=""></div></div>
+        </div>
+      </div>
+      <div class="stage-island" id="lolIsland"></div>
+      <button class="cs-replay" id="csReplay" hidden><svg class="i"><use href="#i-reset"/></svg><span data-en="Replay">Rejouer</span></button>
+    </div>
+  </div>
+
+  <p class="container lol-cap reveal" data-en="AND IN GAME, IT WHISPERS THE REST">ET EN JEU, IL TE SOUFFLE LE RESTE</p>
+  <div class="container lol-tips">
+    <div class="lol-tip reveal"><span class="lt-ic"><img src="assets/lol/champ-Syndra.png" alt=""></span><div><b data-en="3 magic damage dealers">3 dégâts magiques en face</b><span><i style="--k:#4F9BFF"></i><span data-en="Mercury’s Treads before anything else">Sandales de Mercure avant tout</span></span></div></div>
+    <div class="lol-tip reveal" style="--d:1"><span class="lt-ic"><img src="assets/lol/item-stridebreaker.png" alt=""></span><div><b data-en="Next item: Stridebreaker">Prochain objet : Estropieur</b><span><i style="--k:#FFB340"></i><span data-en="You’re 1,200 gold short">Il te manque 1 200 po</span></span></div></div>
+    <div class="lol-tip reveal" style="--d:2"><span class="lt-ic"><img src="assets/lol/item-ward.png" alt=""></span><div><b data-en="Baron in 40 s">Nashor dans 40 s</b><span><i style="--k:#BF5AF2"></i><span data-en="Drop a ward by the river">Pose une balise côté rivière</span></span></div></div>
+  </div>
+  <p class="container lol-riot" data-en="WowIsland isn’t endorsed by Riot Games. League of Legends visuals belong to Riot Games.">WowIsland n’est pas affilié à Riot Games. Les visuels de League of Legends appartiennent à Riot Games.</p>
+</section>
+
+<!-- ============ TÉLÉCHARGER ============ -->
+<section class="download" id="download">
+  <div class="download-bg" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="container download-inner">
+    <p class="eyebrow center reveal" style="--c:#A97BFF" data-en="DOWNLOAD · VERSION 0.2.1">TÉLÉCHARGER · VERSION 0.2.1</p>
+    <h2 class="center reveal" style="--d:1" data-en-html="One file. 11 MB.<br>Nothing to install.">Un fichier. 11 Mo.<br>Rien à installer.</h2>
+    <p class="download-desc reveal" style="--d:2" data-en="Launch it, the island appears at the top of your screen. Works on Windows 10 and 11.">Lance-le, l’île apparaît en haut de ton écran. Marche sur Windows 10 et 11.</p>
+    <div class="download-ctas reveal" style="--d:3">
+      <a class="btn btn-light btn-xl" href="https://github.com/Belius303/wowisland/releases/latest/download/WowIsland.exe"><svg class="i"><use href="#i-download"/></svg><span data-en="Download WowIsland">Télécharger WowIsland</span></a>
+      <a class="btn btn-ghost btn-xl" href="https://github.com/Belius303/wowisland/releases"><svg class="i"><use href="#i-history"/></svg><span data-en="All versions">Toutes les versions</span></a>
+    </div>
+
+    <div class="icon-stage reveal" style="--d:2">
+      <canvas id="ring" width="440" height="440" aria-hidden="true"></canvas>
+      <img src="assets/img/icon.svg" alt="Icône de WowIsland" data-en-alt="WowIsland icon" width="166" height="166">
+    </div>
+
+    <ol class="steps">
+      <li class="glass reveal"><span class="badge">1</span><h3 data-en="Download">Télécharge</h3><p data-en="Keep it wherever you like, there’s nothing to install.">Range-le où tu veux, il n’y a rien à installer.</p></li>
+      <li class="glass reveal" style="--d:1"><span class="badge">2</span><h3 data-en="Pick what you want">Choisis ce que tu veux</h3><p data-en="Right-click the icon near the clock, then Settings. Turn on what you like.">Clic droit sur l’icône près de l’horloge, puis Réglages. Active ce qui te plaît.</p></li>
+      <li class="glass reveal" style="--d:2"><span class="badge">3</span><h3 data-en="Launch it at startup">Lance-la au démarrage</h3><p data-en="One switch in the settings and the island is there every time you start your PC.">Un interrupteur dans les réglages, et l’île est là à chaque démarrage.</p></li>
+    </ol>
+
+    <div class="smart glass reveal">
+      <h3 data-en="A Windows warning?">Un avertissement de Windows ?</h3>
+      <p data-en="The first time, click More info, then Run anyway.">La première fois, clique sur Informations complémentaires, puis Exécuter quand même.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="brand" href="#top"><img src="assets/img/icon.svg" alt="" width="34" height="34"><span>WowIsland</span></a>
+        <p data-en="The Dynamic Island, reimagined for Windows.">La Dynamic Island, réinventée pour Windows.</p>
+      </div>
+      <nav class="footer-cols" aria-label="Pied de page" data-en-label="Footer">
+        <div><span class="mono-label" data-en="PRODUCT">PRODUIT</span><a href="#demo" data-en="Live demo">Démo en direct</a><a href="#bar">WowIsland Bar</a><a href="#lol" data-en="LoL coach">Coach LoL</a><a href="#download" data-en="Download">Télécharger</a></div>
+        <div><span class="mono-label" data-en="PROJECT">PROJET</span><a href="https://github.com/Belius303/wowisland">GitHub</a><a href="https://github.com/Belius303/wowisland/releases" data-en="Releases">Versions</a><a href="https://github.com/Belius303/wowisland/blob/main/LICENSE" data-en="MIT license">Licence MIT</a></div>
+        <div><span class="mono-label" data-en="LANGUAGE">LANGUE</span><button type="button" data-lang="fr">Français</button><button type="button" data-lang="en">English</button></div>
+      </nav>
+    </div>
+    <div class="footer-bottom">
+      <div class="credits">
+        <p data-en="Made by Belius303.">Fait par Belius303.</p>
+        <p data-en-html="Music: songs by <a href=&quot;https://www.joshwoodward.com&quot;>Josh Woodward</a>, CC BY 4.0. Lyrics: <a href=&quot;https://lrclib.net&quot;>LRCLIB</a>.">Musique : chansons de <a href="https://www.joshwoodward.com">Josh Woodward</a>, CC BY 4.0. Paroles : <a href="https://lrclib.net">LRCLIB</a>.</p>
+      </div>
+      <p class="legal" data-en="WowIsland is not affiliated with Apple, Spotify, Google, Discord, Valve, Riot Games or Anthropic. Logos belong to their owners. “Dynamic Island” is a trademark of Apple Inc.">WowIsland n’est affilié ni à Apple, ni à Spotify, Google, Discord, Valve, Riot Games ou Anthropic. Les logos appartiennent à leurs propriétaires. « Dynamic Island » est une marque d’Apple Inc.</p>
+    </div>
+  </div>
+</footer>
+
+<script src="js/site.js"></script>
+<script src="js/bars.js"></script>
+<script src="js/desk.js"></script>
+<script src="js/lab.js"></script>
+<script src="js/lol.js"></script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr" class="scene"><head><meta charset="utf-8"><title>WowIsland</title>
+<link rel="stylesheet" href="../ui/style.css">
+<style>
+  html,body,html.scene,html.scene body{background:transparent!important;overflow:hidden}
+  #frame{position:relative;width:640px;height:470px;margin:0}
+</style></head><body>
+<div id="frame"></div>
+<script>
+/* La vraie île de WowIsland (ui/index.html + ui/app.js), nourrie par le site au lieu du backend Rust.
+   Le site (parent) fournit window.WI.host : paroles, lecture, téléchargements, runes… Tout le reste a une réponse factice. */
+const Q = new URLSearchParams(location.search);
+const EN = (Q.get('lang') || localStorage.getItem('island-lang')) === 'en';
+if (Q.get('lang')) localStorage.setItem('island-lang', Q.get('lang'));
+const HOST = (() => { try { return (window.parent && window.parent.WI && window.parent.WI.host) || {}; } catch { return {}; } })();
+const NAME = Q.get('name') || 'island';
+const bus = {};
+function emit(n, p) { (bus[n] || []).forEach((f) => f({ payload: p })); }
+function hov(v) { emit('hover', v); }
+function avatar(l, a, b) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 96, 96); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, 96, 96); g.fillStyle = 'rgba(255,255,255,.95)'; g.font = '600 46px Segoe UI, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(l, 48, 52); return c.toDataURL(); }
+
+/* téléchargeur : analyse fournie par le site, progression simulée */
+const GRD = { jobs: [], seq: 0 };
+const pushJobs = () => emit('grab', GRD.jobs.map((x) => ({ ...x })));
+function grab(c, a) {
+  if (c === 'grab_status') return { ready: true, ytdlp: true, ffmpeg: true, deno: true, installing: null, error: null, dir: 'C:\\Users\\toi\\Downloads\\WowIsland' };
+  if (c === 'grab_jobs') return GRD.jobs;
+  if (c === 'grab_probe') return new Promise((res, rej) => setTimeout(() => {
+    const info = HOST.probe && HOST.probe(a.url);
+    if (info) res(info); else rej(EN ? 'This demo only knows the videos on this page.' : 'Cette démo ne connaît que les vidéos de la page.');
+  }, 650));
+  if (c === 'grab_start') {
+    const label = a.kind === 'gif' ? 'GIF' : a.kind === 'audio' ? 'MP3' : a.kind === 'text' ? (EN ? 'Transcript' : 'Transcription') : (a.format ? (a.format >= 2160 ? '4K' : a.format + 'p') : (EN ? 'Video' : 'Vidéo')) + (a.start != null || a.end != null ? (EN ? ' · clip' : ' · extrait') : '');
+    const j = { id: ++GRD.seq, url: a.url, title: a.info.title, author: a.info.author, thumb: a.info.thumb, kind: a.kind, label, status: 'queued', pct: null, bytes: 0, speed: 0, eta: null, item: null, live: false, path: null, files: 0, error: null };
+    GRD.jobs.push(j); pushJobs();
+    const total = a.kind === 'audio' ? 7e6 : a.format >= 2160 ? 160e6 : 60e6;
+    setTimeout(() => { j.status = 'running'; const t = setInterval(() => {
+      if (j.status === 'stopped') return clearInterval(t);
+      j.speed = total / 9; j.bytes = Math.min(total, j.bytes + j.speed / 2); j.pct = j.bytes / total; j.eta = Math.max(0, Math.round((total - j.bytes) / j.speed));
+      if (j.bytes >= total) { j.status = 'post'; j.speed = 0; clearInterval(t); setTimeout(() => { j.status = 'done'; j.pct = 1; j.files = 1; j.path = 'C:\\Users\\toi\\Downloads\\WowIsland\\' + a.info.title + (a.kind === 'audio' ? '.mp3' : '.mp4'); pushJobs(); emit('grab-done', { ...j }); HOST.downloaded && HOST.downloaded(j); }, 900); }
+      pushJobs();
+    }, 500); }, 400);
+    return j.id;
+  }
+  if (c === 'grab_stop') { const j = GRD.jobs.find((x) => x.id === a.id); if (j) { j.status = 'stopped'; j.speed = 0; } pushJobs(); return; }
+  if (c === 'grab_remove') { GRD.jobs = GRD.jobs.filter((x) => x.id !== a.id); pushJobs(); return; }
+  if (c === 'grab_clear') { GRD.jobs = GRD.jobs.filter((x) => ['queued', 'running', 'post'].includes(x.status)); pushJobs(); return; }
+  return null;
+}
+
+const MIX = { devices: [{ id: 'd1', name: (EN ? 'Speakers' : 'Haut-parleurs') + ' · Realtek(R) Audio', volume: 1, muted: false, default: true }],
+  apps: [{ key: 'spotify', name: 'Spotify', volume: 0.8, muted: false, active: true, icon: null }, { key: 'zen', name: 'Zen Browser', volume: 1, muted: false, active: true, icon: null }, { key: 'discord', name: 'Discord', volume: 0.7, muted: false, active: true, icon: null }] };
+
+window.__TAURI__ = {
+  core: { invoke: async (c, a = {}) => {
+    if (c.startsWith('grab_')) return grab(c, a);
+    switch (c) {
+      case 'get_ui_config': return { hide_in_fullscreen: true, spotify: true, hidden_tools: [], lyrics_compact: true };
+      case 'lyrics': return HOST.lyrics ? HOST.lyrics(a) : null;
+      case 'media_control': HOST.control && HOST.control(a.action, NAME); return;
+      case 'media_seek': HOST.seek && HOST.seek(a.seconds); return;
+      case 'media_volume': return { volume: 0.8, app: 'Spotify' };
+      // le curseur de volume du lecteur (et la ligne Spotify du mixeur) règlent la musique du site
+      case 'spotify_state': return { connected: true, volume: parent.WI && parent.WI.volume ? parent.WI.volume() : 80, device: 'PC', supports_volume: true, error: null, shuffle: false, repeat: 'context' };
+      case 'spotify_set_volume': HOST.volume && HOST.volume(a.volume, NAME); return;
+      case 'set_app_volume': {
+        const it = MIX.apps.find((x) => x.key === a.key);
+        if (it && a.volume != null) it.volume = a.volume;
+        if (it && a.muted != null) it.muted = a.muted;
+        if (a.key === 'spotify' && HOST.volume) HOST.volume(it && it.muted ? 0 : (it ? it.volume : a.volume) * 100, NAME);
+        return;
+      }
+      case 'set_device_volume': { // la sortie audio : volume général, par-dessus celui de la musique
+        const d = MIX.devices[0];
+        if (a.volume != null) d.volume = a.volume;
+        if (a.muted != null) d.muted = a.muted;
+        HOST.master && HOST.master(d.muted ? 0 : d.volume);
+        return;
+      }
+      case 'clip_list': return HOST.clips ? HOST.clips() : [];
+      case 'clip_copy': HOST.clipCopy && HOST.clipCopy(a.id); return;
+      case 'music_library': return { tracks: [], now: null };
+      case 'get_mixer': return MIX;
+      case 'update_pending': return { version: '0.2.1', update: null, updated: null };
+      case 'lol_apply_runes': HOST.runes && HOST.runes(); return;
+      case 'lol_state': return null;
+      case 'game_state': return null;
+      case 'copy_text': try { await navigator.clipboard.writeText(a.text); } catch {} return;
+      case 'open_url': return;
+      default: return null;
+    }
+  } },
+  event: { listen: async (n, f) => { (bus[n] = bus[n] || []).push(f); return () => {}; } },
+};
+
+fetch('../ui/index.html').then((r) => r.text()).then((h) => {
+  document.getElementById('frame').innerHTML = h.split('<body>')[1].split('<script')[0];
+  for (const s of ['../ui/i18n-en.js', '../ui/i18n.js', '../ui/icons.js', '../ui/app.js']) {
+    const el = document.createElement('script'); el.src = s; el.async = false;
+    if (s.endsWith('app.js')) el.onload = () => { window.__ready = true; HOST.ready && HOST.ready(NAME); };
+    document.body.appendChild(el);
+  }
+});
+</script>
+</body></html>
