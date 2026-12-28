@@ -788,17 +788,42 @@ mod tests {
         State::new(cfg, os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false, french: true, accent: None })
     }
 
-    fn spots_for(st: &State) -> (f32, f32, Vec<Spot>) {
+    struct Sent<T>(T);
+    unsafe impl<T> Send for Sent<T> {}
+    type Job = Box<dyn FnOnce(&Gfx) + Send>;
+
+    /// The program paints on one thread that lives as long as it does, and so do its tests. A thread of
+    /// their own for each, with a queue and a compositor that end side by side, can bring Windows down.
+    fn on_the_painting_thread<T>(f: impl FnOnce(&Gfx) -> T) -> T {
+        use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+        use std::sync::{mpsc, Mutex, OnceLock};
         use windows::Win32::System::WinRT::*;
-        unsafe {
-            let _ = RoInitialize(RO_INIT_SINGLETHREADED);
-            let _queue = CreateDispatcherQueueController(DispatcherQueueOptions {
-                dwSize: size_of::<DispatcherQueueOptions>() as u32,
-                threadType: DQTYPE_THREAD_CURRENT,
-                apartmentType: DQTAT_COM_STA,
-            })
-            .expect("DispatcherQueue");
-            let gfx = Gfx::new().expect("Direct2D Gfx");
+        static JOBS: OnceLock<Mutex<mpsc::Sender<Job>>> = OnceLock::new();
+        let jobs = JOBS.get_or_init(|| {
+            let (tx, rx) = mpsc::channel::<Job>();
+            std::thread::spawn(move || {
+                let _ = unsafe { RoInitialize(RO_INIT_SINGLETHREADED) };
+                let how = DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA };
+                let _queue = unsafe { CreateDispatcherQueueController(how) }.expect("DispatcherQueue");
+                let gfx = Gfx::new().expect("Direct2D Gfx");
+                rx.iter().for_each(|job| job(&gfx));
+            });
+            Mutex::new(tx)
+        });
+        let (done, wait) = mpsc::channel();
+        let f = Sent(f);
+        let job: Box<dyn FnOnce(&Gfx) + Send + '_> = Box::new(move |gfx| {
+            let f = f;
+            let _ = done.send(Sent(catch_unwind(AssertUnwindSafe(|| (f.0)(gfx)))));
+        });
+        // Whatever it borrows outlives it: this thread waits right here until the job is done.
+        let job: Job = unsafe { std::mem::transmute(job) };
+        jobs.lock().unwrap().send(job).unwrap();
+        wait.recv().expect("the painting thread").0.unwrap_or_else(|p| resume_unwind(p))
+    }
+
+    fn spots_for(st: &State) -> (f32, f32, Vec<Spot>) {
+        on_the_painting_thread(|gfx| {
             let ctx = Ctx { apps: 4, monitor: 1, w: 1920.0, h: 1080.0 };
             let (w, h) = size(st, &gfx.shared, ctx);
             let mut out = Out::default();
@@ -808,7 +833,7 @@ mod tests {
                 out = ui.out;
             });
             (w, h, out.spots)
-        }
+        })
     }
     fn say(st: &mut State, kind: TopTransientKind) {
         st.wow.tell(kind, Duration::from_secs(6));
