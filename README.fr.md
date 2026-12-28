@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/banner-fr.png" alt="WowIsland — la Dynamic Island de l'iPhone, réinventée pour Windows" width="100%">
+  <img src="docs/banner-fr.png" alt="WowIsland — Shell Windows 11 et Dynamic Island en Rust natif" width="100%">
 </p>
 
 <p align="center">
   <a href="https://github.com/Belius303/wowisland/releases/latest"><img src="https://img.shields.io/github/v/release/Belius303/wowisland?style=flat-square&color=9b4dff&label=version" alt="Dernière version"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-4f7cff?style=flat-square&logo=windows11&logoColor=white" alt="Windows 10 | 11">
-  <img src="https://img.shields.io/badge/fait%20en-Rust%20%2B%20Tauri-ff5c8a?style=flat-square&logo=rust&logoColor=white" alt="Rust + Tauri">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-4fd8c9?style=flat-square" alt="Licence MIT"></a>
+  <img src="https://img.shields.io/badge/100%25%20Natif-Rust%20%2B%20Direct2D-ff5c8a?style=flat-square&logo=rust&logoColor=white" alt="100% Natif Rust + Direct2D">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-4fd8c9?style=flat-square" alt="Licence GPL-3.0"></a>
   <a href="https://wowisland.netlify.app"><img src="https://img.shields.io/badge/site-wowisland.netlify.app-30d158?style=flat-square" alt="Site web"></a>
 </p>
 
@@ -15,118 +15,80 @@
 </p>
 
 <p align="center">
-  <a href="https://wowisland.netlify.app"><b>✨ L'essayer en direct dans ton navigateur : wowisland.netlify.app</b></a>
-</p>
-
-<p align="center">
   <a href="https://github.com/Belius303/wowisland/releases/latest/download/WowIsland.exe"><b>⬇️ Télécharger WowIsland.exe</b></a>
-  &nbsp;·&nbsp; un seul petit exe, sans installation, ~11 Mo
+  &nbsp;·&nbsp; un seul exécutable natif, sans WebView2, sans Tauri
 </p>
-
-https://github.com/user-attachments/assets/86d487ac-8c8d-4c90-85a4-00bc66c53c4d
 
 ---
 
-**WowIsland** pose une île vivante en haut de ton écran. Elle affiche la musique en cours avec les paroles synchronisées, fait apparaître tes codes 2FA déjà copiés, regroupe tes notifications, télécharge des vidéos, envoie des fichiers sur ton téléphone… et se fait oublier le reste du temps.
+**WowIsland 2.0** fusionne un **shell Windows 11 100 % Rust natif** (moteur Direct2D / WARP + `Windows.UI.Composition` issu de [Smooth](https://github.com/fursonek/smooth)) avec la **Dynamic Island** en haut de l'écran de WowIsland.
 
-Elle est transparente et laisse passer les clics partout sauf sur l'île, ne vole jamais le focus et n'apparaît ni dans la barre des tâches ni dans Alt-Tab. Écrite en **Rust** (Tauri v2 + WinRT). L'interface est en **français et en anglais**.
+- **Zéro WebView2, zéro Tauri, zéro navigateur embarqué** — démarrage instantané, verre dépoli GPU fluide, zéro polling du curseur (`SetWindowRgn` + `Windows.UI.Composition`).
+- **Deux surfaces natives unifiées sur le même moteur** :
+  - **En bas (configurable) :** le shell complet de Smooth — îles flottantes en verre, pilule/Accueil, Démarrer et recherche instantanée, Alt+Tab en direct, presse-papiers Win+V avec images, aperçu capture + glisser-déposer, Réglages rapides, météo, quotas IA, GitHub, temps d'écran, fond d'écran, icônes épinglées de la zone de notification, masquage auto (`Never` / `Covered` / `Always`), multi-écran, double-fork `--guard`/`--watch` et watchdog anti-freeze (`pulse_thread`).
+  - **En haut au centre (écran principal) :** la Dynamic Island de WowIsland avec file de priorité compacte et 7 onglets (`Musique`, `Alertes`, `Outils`, `Discord`, `Claude`, `Jeux`, `Appareils`).
+- **Interface en français, anglais et polonais.**
 
-## Tout ce qu'elle fait
+## Toutes les fonctionnalités
 
 | | |
 |---|---|
-| 🎵 **Musique** | Toute appli qui utilise les contrôles multimédia de Windows : pochette, couleurs de la pochette, progression, contrôles, plusieurs sources à la fois |
-| 🎤 **Paroles synchronisées** | Via [LRCLIB](https://lrclib.net) (gratuit, sans compte). En option, ligne karaoké dans l'île compacte |
-| 🎚️ **Mélangeur** | Volume / muet de la sortie audio et de chaque appli. En option, volume interne de Spotify (API Web Spotify) |
-| 🔑 **Codes Gmail** | Push en temps réel (IMAP IDLE). Codes 2FA / OTP affichés en grand et **déjà copiés** ; liens de connexion avec un bouton **Ouvrir** |
-| 💬 **Notifications** | Notifications Windows (Discord, WhatsApp, Teams…) et de l'iPhone via Mobile connecté, codes copiés automatiquement |
-| 🔋 **Batterie iPhone** | En USB (Appareils Apple / iTunes) |
-| 📸 **Captures** | Zone ou plein écran, copiées et enregistrées ; OCR local (texte, QR codes) |
-| ⬇️ **Téléchargements** | YouTube, TikTok, X, Reddit, Instagram… avec [yt-dlp](https://github.com/yt-dlp/yt-dlp) et ffmpeg (récupérés au premier usage) |
-| 📱 **Envoi au téléphone** | [LocalSend](https://localsend.org) intégré : même Wi-Fi, rien d'autre à installer sur le PC |
-| 🎧 **Vocal Discord** | Membres du salon, qui parle, micro / casque (nécessite ta propre appli développeur Discord) |
-| 🤖 **Claude Code** | Une mini-session Claude Code dans l'île, plus ton quota d'utilisation (nécessite la CLI `claude`) |
-| 🕹️ **Jeux** | Détecte le jeu en cours, temps de jeu, relance du dernier jeu |
-| ⚔️ **Coach LoL** | API Live Client Data de Riot, recoupée avec OP.GG et Data Dragon |
-| 🔄 **Mises à jour** | Une fois par jour, WowIsland regarde s'il y a une nouvelle version et te la propose avec ses nouveautés ; un clic la télécharge, vérifie son SHA-256 et redémarre dessus |
-| ⏱️ **Et aussi** | Minuteur, OSD volume / luminosité, voyant micro / caméra, historique du presse-papiers |
+| 🪟 **Shell Windows 11** | Remplace ou accompagne la barre Windows (`--try`), sync des épingles Windows en direct, masquage auto, multi-écran, Alt+Tab et presse-papiers Win+V |
+| 🎵 **Musique et paroles** | Contrôles GSMTC, plusieurs lectures suivies en même temps (Spotify, navigateur, lecteur intégré…), musiques, vidéos et lives distingués, couleurs de pochette, paroles karaoké synchronisées ([LRCLIB](https://lrclib.net)), Spotify Web API (PKCE), lecteur local intégré |
+| 🔑 **Gmail et OTP** | Push temps réel (IMAP IDLE), mots de passe chiffrés DPAPI, codes 2FA copiés automatiquement, liens magiques, carillon et mode « île seule » |
+| 🛡️ **Réglages rapides & VPN** | Wi-Fi, Bluetooth, mélangeur audio, micro muet, luminosité, énergie, thème sombre/clair, sélecteur **Mullvad VPN** |
+| 📸 **Captures & OCR** | Captures zone/plein écran, OCR local WinRT et décodeur QR `rqrr` directement depuis l'aperçu |
+| ⬇️ **Téléchargements & LocalSend** | Téléchargeur YouTube/TikTok/X/Reddit (`yt-dlp` / `ffmpeg`), suivi téléchargements navigateur, envoi **LocalSend v2** intégré (glisser-déposer sur l'île du haut) |
+| 🎧 **Vocal Discord** | Membres du salon, indicateur de parole, micro/casque/quitter via le RPC local Discord |
+| 🤖 **Claude Code & Quotas** | Mini-session Claude Code + suivi multi-comptes affiché dans l'île du haut et dans l'île IA en bas |
+| ⚔️ **Jeux & Coach LoL** | Détection de jeu + verrouillage de survol en plein écran/borderless, Champ Select LCU, auto-runes, builds OP.GG + Data Dragon, coach macro 5 rôles et timers |
+| 🔋 **iPhone USB & Extras** | Batterie USB (`idevice`/usbmuxd), température CPU, horloges mondiales, progression jour/mois, corbeille et bureau |
+| 🔄 **Mises à jour & Sécurité** | Mise à jour GitHub avec vérification SHA-256, `panic = "unwind"` pour restaurer la barre Windows, double-fork `--guard` + watchdog 8s |
 
-## Pour commencer
+## Démarrer
 
-1. **[Télécharge WowIsland.exe](https://github.com/Belius303/wowisland/releases/latest/download/WowIsland.exe)** et lance-le. Pas d'installation : mets-le où tu veux.
-2. Clic droit sur l'icône près de l'horloge → **Réglages**. Chaque fonction a sa section avec les étapes à suivre.
-3. En option : *Réglages → Général → Lancer au démarrage de Windows*.
+1. **[Télécharge WowIsland.exe](https://github.com/Belius303/wowisland/releases/latest/download/WowIsland.exe)** et lance-le (utilise `--try` pour tester à côté de la barre Windows).
+2. Ouvre les **Réglages** depuis l'icône engrenage des Réglages rapides ou clic droit sur une île.
+3. Configure tes comptes (Gmail, Spotify, Discord, Claude Code) dans *Réglages → Comptes* et l'île du haut dans *Réglages → Île du haut*.
 
-Survole l'île pour la déplier. Prérequis : Windows 10/11 x64 avec le runtime WebView2 (déjà inclus dans Windows 11).
+Toutes les données restent dans `%USERPROFILE%\.dynamicisland` (sans redirection MSIX AppData). Variable de surcharge : `WOWISLAND_HOME` ou `SMOOTH_HOME`.
 
-> **Avertissement SmartScreen ?** L'exe n'est pas encore signé, Windows peut donc dire qu'il vient d'un éditeur inconnu : *Informations complémentaires → Exécuter quand même*. Tu peux vérifier le fichier avec le SHA-256 publié avec chaque version (`certutil -hashfile WowIsland.exe SHA256` dans un terminal), ou le compiler toi-même (plus bas).
-
-## Vie privée
-
-Tout reste sur ton PC, dans `%USERPROFILE%\.dynamicisland`. Les mots de passe et jetons (mots de passe d'application Gmail, jetons Spotify / Discord) sont chiffrés avec **DPAPI** de Windows, liés à ta session. Les mails ne sont jamais marqués comme lus. Pas de télémétrie, pas de compte.
-
-WowIsland n'envoie rien à l'auteur. Elle ne parle qu'aux services des fonctions que tu actives (Gmail, LRCLIB, Spotify, Discord…), directement depuis ton PC. La liste complète est dans la **[politique de confidentialité](PRIVACY.md#politique-de-confidentialité)**.
-
-## Signature du code
-
-Les versions Windows sont compilées par [GitHub Actions](.github/workflows/release.yml) à partir du code de ce dépôt, et chaque version indique le SHA-256 de `WowIsland.exe`.
-
-La signature est en cours de mise en place avec [SignPath Foundation](https://signpath.org), qui fournit des certificats gratuits aux projets open source. Une fois en place, les exécutables seront signés avec : *Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)*.
-
-- Contributeurs et relecteurs : [Belius303](https://github.com/Belius303)
-- Approbateurs : [Belius303](https://github.com/Belius303)
-
-Ce programme ne transfère aucune information vers d'autres systèmes en réseau, sauf à la demande explicite de l'utilisateur ou de la personne qui l'installe ou l'utilise. La seule connexion automatique est la vérification quotidienne des mises à jour (le numéro de la dernière version, demandé à GitHub), désactivable dans les réglages. Voir la [politique de confidentialité](PRIVACY.md#politique-de-confidentialité).
-
-## Compiler
+## Compiler depuis les sources
 
 ```bash
-cargo build --release
+cargo test --workspace
+cargo build --release --bin wowisland
 ```
 
-L'exe est `target\release\dynamic-island.exe` (l'interface de `ui/` est intégrée) ; renomme-le comme tu veux. Pour un installateur NSIS : `cargo install tauri-cli` puis `cargo tauri build`.
+L'exécutable généré est `target\release\wowisland.exe`.
 
-- Démo de l'interface dans un navigateur (faux événements) : `python -m http.server 8765` à la racine, puis `http://localhost:8765/dev/demo.html`.
-- Captures de cette page : `node dev/shots.mjs fr` (Edge ou Chrome sans fenêtre, serveur de démo lancé).
-- Tests : `cargo test` (par ex. `cargo test otp` pour l'extracteur de codes).
+Rendu visuel hors écran (sans toucher à l'écran) :
 
-<details>
-<summary><b>Architecture</b></summary>
+```bash
+target\release\wowisland.exe --render top-lol out.png fr
+target\release\wowisland.exe --render bar bar.png fr
+```
+
+## Architecture
 
 ```
-src/
-  main.rs           commandes Tauri, icône de notification, instance unique, démarrage auto
-  overlay.rs        fenêtre overlay, clics traversants par test du curseur, détection plein écran
-  media.rs          sessions média Windows (GSMTC)        lyrics.rs   paroles LRCLIB
-  audio.rs          mélangeur WASAPI                      osd.rs      OSD volume / luminosité
-  spotify.rs        API Web Spotify (OAuth PKCE)          discord.rs  RPC local Discord
-  notifications.rs  UserNotificationListener              winnotif.rs notifications « île seule »
-  gmail.rs          IMAP IDLE + analyse MIME              otp.rs      extraction codes / liens
-  iphone.rs         batterie via usbmuxd / lockdown       screenshot.rs, ocr.rs
-  grab.rs           téléchargements yt-dlp / ffmpeg       localsend.rs envoi LocalSend v2
-  player.rs         lecteur « Ma musique »                games.rs, lol.rs
-  claude.rs         mini-session Claude Code + quota      config.rs   config JSON + DPAPI
-ui/
-  index.html, style.css, app.js   l'île
-  settings.html                   fenêtre des réglages
-  i18n.js, i18n-en.js             traduction anglaise (l'interface est écrite en français)
-assets/brand/                     icône (SVG + PNG)
-dev/demo.html, dev/shots.mjs      démo avec faux événements, générateur de captures
+crates/
+  motion/     moteur de ressorts (issu de fursonek/smooth, MIT/Apache-2.0)
+  shapes/     géométrie arrondie (issu de fursonek/smooth, MIT/Apache-2.0)
+  compose/    rendu Direct2D/WARP + Windows.UI.Composition (issu de fursonek/smooth, MIT/Apache-2.0)
+  core/       config, i18n (EN/FR/PL), layout, recherche, presse-papiers, flux, quotas (GPL-3.0)
+  platform/   intégration Win32, barre des tâches, audio, réseau, énergie, tray, épingles (GPL-3.0)
+  wow/        backend pur Rust WowIsland (Gmail, OTP, LoL, Claude, LocalSend, OCR, Mullvad, iPhone…)
+  shell/      UI native unifiée (barre du bas + Dynamic Island en haut, Overlay, UIA, --render, --guard)
 ```
-</details>
-
-## Bon à savoir
-
-- **Téléchargements :** ne télécharge que ce que tu as le droit de télécharger (tes vidéos, contenus libres / Creative Commons…). Respecte les conditions des sites et le droit d'auteur.
-- **Le quota Claude Code** est lu sur le même point d'accès que la CLI Claude Code, avec ta connexion locale (en mémoire seulement, jamais stockée ni journalisée). C'est non officiel et peut cesser de marcher.
-- **Les notifications iPhone** passent par Mobile connecté (Phone Link) de Microsoft : il n'existe pas d'API publique pour parler directement à l'iPhone depuis Windows.
-- Gmail : les comptes Google Workspace dont l'admin a désactivé IMAP ou les mots de passe d'application ne marcheront pas.
-- WowIsland n'est affilié ni à Apple, ni à Spotify, ni à Discord, ni à Riot Games, ni à Anthropic. « Dynamic Island » est une marque d'Apple Inc.
 
 ## Crédits
 
-Créé par [Belius303](https://github.com/Belius303), avec l'aide de l'IA.
+- Développé par [Belius303](https://github.com/Belius303), avec l'aide de l'IA.
+- Moteur de rendu natif, physique d'animation et architecture du shell Windows 11 adaptés de **[fursonek/smooth](https://github.com/fursonek/smooth)**. Voir [NOTICE.md](NOTICE.md).
 
 ## Licence
 
-[MIT](LICENSE)
+- Application combinée (`WowIsland.exe`) et `crates/{core,platform,wow,shell}` : **[GPL-3.0-only](LICENSE)**.
+- `crates/{motion,shapes,compose}` : MIT / Apache-2.0 (voir [NOTICE.md](NOTICE.md)).
+- L'ancienne version Tauri v0.2.1 est conservée sous le tag git `v0.2.1`.

@@ -1,0 +1,31 @@
+[package]
+name = "wowisland-wow"
+description = "WowIsland backend services: OTP, Gmail, LRCLIB, Spotify, player, LocalSend, yt-dlp, OCR/QR, Discord, Claude, iPhone, Mullvad, games & LoL coach"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+regex.workspace = true
+once_cell.workspace = true
+chrono.workspace = true
+parking_lot.workspace = true
+imap.workspace = true
+native-tls.workspace = true
+mailparse.workspace = true
+arboard.workspace = true
+image.workspace = true
+idevice.workspace = true
+plist.workspace = true
+tokio.workspace = true
+ureq.workspace = true
+ring.workspace = true
+rqrr.workspace = true
+rcgen.workspace = true
+rsa.workspace = true
+windows.workspace = true

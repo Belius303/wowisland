@@ -1,5 +1,5 @@
 # Publie WowIsland.exe (+ son SHA-256) dans une Release GitHub quand on pousse un tag « v* »
-# (ex. git tag v0.1.0 && git push --tags).
+# (ex. git tag v2.0.0 && git push --tags).
 name: Release
 
 on:
@@ -17,12 +17,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --workspace --locked
       - name: Build
-        run: cargo build --release --locked
+        run: cargo build --release --locked --bin wowisland
       - name: Package
         shell: pwsh
         run: |
-          Copy-Item target/release/dynamic-island.exe WowIsland.exe
+          Copy-Item target/release/wowisland.exe WowIsland.exe
           # Signature de code : à brancher ici quand un certificat est disponible
           # (SignPath Foundation pour l'open source, Azure Trusted Signing…), avant le calcul du SHA-256.
           $h = (Get-FileHash WowIsland.exe -Algorithm SHA256).Hash.ToLower()
