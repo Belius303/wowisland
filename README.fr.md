@@ -24,11 +24,11 @@
 <br>
 
 <p align="center">
-  <a href="docs/wowisland.mp4"><img src="docs/wowisland.webp" alt="Une journée sur l'île, de l'aube à l'aube : notifications, codes, barre en verre, panneaux, musique, téléchargements, Discord et jeux." width="100%"></a>
+  <a href="https://wowisland.netlify.app/wowisland.mp4"><img src="docs/wowisland.webp" alt="Une journée sur l'île, de l'aube à l'aube : notifications, codes, barre en verre, panneaux, musique, téléchargements, Discord et jeux." width="100%"></a>
 </p>
 
 <p align="center">
-  <sub>Une journée sur l'île, en 28 secondes. <a href="docs/wowisland.mp4">Regarde-la en grand</a>, ou <a href="https://wowisland.netlify.app">parcours-la toi-même</a>.</sub>
+  <sub>Une journée sur l'île, en 28 secondes. <a href="https://wowisland.netlify.app/wowisland.mp4">Regarde-la en grand</a>, ou <a href="https://wowisland.netlify.app">parcours-la toi-même</a>.</sub>
 </p>
 
 <br>

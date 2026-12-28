@@ -24,11 +24,11 @@
 <br>
 
 <p align="center">
-  <a href="docs/wowisland.mp4"><img src="docs/wowisland.webp" alt="A day on the island, from dawn to dawn: notifications, login codes, the glass bar, the panels, music, downloads, Discord and games." width="100%"></a>
+  <a href="https://wowisland.netlify.app/wowisland.mp4"><img src="docs/wowisland.webp" alt="A day on the island, from dawn to dawn: notifications, login codes, the glass bar, the panels, music, downloads, Discord and games." width="100%"></a>
 </p>
 
 <p align="center">
-  <sub>One day on the island, in 28 seconds. <a href="docs/wowisland.mp4">Watch it full size</a>, or <a href="https://wowisland.netlify.app">scroll through it yourself</a>.</sub>
+  <sub>One day on the island, in 28 seconds. <a href="https://wowisland.netlify.app/wowisland.mp4">Watch it full size</a>, or <a href="https://wowisland.netlify.app">scroll through it yourself</a>.</sub>
 </p>
 
 <br>
