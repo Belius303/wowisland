@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr" class="calme">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>WowIsland, une île pour Windows</title>
+<meta name="description" content="WowIsland remplace la barre des tâches de Windows par du verre et pose une île en haut de l'écran : musique, codes, notifications, téléchargements. Gratuit et open source.">
+<link rel="canonical" href="https://wowisland.netlify.app/">
+<meta name="theme-color" content="#69717f">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:site_name" content="WowIsland">
+<meta property="og:url" content="https://wowisland.netlify.app/">
+<meta property="og:title" content="Windows a une île.">
+<meta property="og:description" content="WowIsland remplace la barre des tâches par du verre et pose une île en haut de l'écran. Gratuit et open source, pour Windows 10 et 11.">
+<meta property="og:image" content="https://wowisland.netlify.app/img/partage.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Une capsule noire flotte sur la mer à l'aube, sous le titre « Windows a une île. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icone.svg" type="image/svg+xml">
+<link rel="icon" href="img/icone-64.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="img/icone-180.png">
+<script>
+// La version animée demande WebGL 2. Sans lui, sans script, ou si le visiteur limite les animations ou les données, la page se lit telle quelle.
+(function(){try{var n=navigator.connection,c=document.createElement('canvas').getContext('webgl2');
+if(c&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(n&&n.saveData)&&!/[?&]calme/.test(location.search))document.documentElement.className='anime';
+if(c){var p=c.getExtension('WEBGL_lose_context');p&&p.loseContext()}}catch(e){}})()
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght,ROND@25..151,100..1000,0..100&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="app.js"><link rel="modulepreload" href="scene.js"><link rel="modulepreload" href="film.js"><link rel="modulepreload" href="donnees.js">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"WowIsland","operatingSystem":"Windows 10, Windows 11","applicationCategory":"UtilitiesApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"license":"https://www.gnu.org/licenses/gpl-3.0.html","url":"https://wowisland.netlify.app/","downloadUrl":"https://github.com/Belius303/wowisland/releases/latest"}</script>
+</head>
+<body>
+<nav id="nav" data-ici="aube" aria-label="Chapitres">
+  <a class="case accueil ici" href="#aube" aria-label="Haut de page"><img src="img/wowisland.svg" alt="" width="54" height="18"></a>
+  <span class="case meteo" aria-hidden="true"><svg viewBox="0 0 24 24"><g class="soleil"><circle cx="12" cy="12" r="4.6"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g><path class="lune" d="M19.5 14.3A8 8 0 0 1 9.7 4.5a8 8 0 1 0 9.8 9.8Z"/></svg><b>9°</b></span>
+  <span class="case heure" aria-hidden="true"><b class="jour">14</b><span class="date"><i>jeu</i><i>mai</i></span><b class="h">06:48</b></span>
+  <span class="case applis">
+    <a href="#notifications" data-nom="Notifications" aria-label="Notifications"><img src="img/icones/whatsapp-icon.webp" alt="" width="28" height="28"></a>
+    <a href="#codes" data-nom="Codes" aria-label="Codes"><img src="img/icones/gmail.webp" alt="" width="28" height="28"></a>
+    <a href="#barre" data-nom="La barre" aria-label="La barre"><img src="img/icones/demarrer.webp" alt="" width="28" height="28"></a>
+    <a href="#outils" data-nom="Outils" aria-label="Outils"><img src="img/icones/reglages.webp" alt="" width="28" height="28"></a>
+    <a href="#musique" data-nom="Musique" aria-label="Musique"><img src="img/icones/spotify.webp" alt="" width="28" height="28"></a>
+    <a href="#telechargements" data-nom="Téléchargements" aria-label="Téléchargements"><img src="img/icones/youtube.webp" alt="" width="28" height="28"></a>
+    <a href="#vocal" data-nom="Vocal" aria-label="Vocal"><img src="img/icones/discord-app.webp" alt="" width="28" height="28"></a>
+    <a href="#partie" data-nom="En partie" aria-label="En partie"><img src="img/icones/league.webp" alt="" width="28" height="28"></a>
+  </span>
+  <a class="case dl" href="#telecharger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 16v2.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V16"/></svg><span>Télécharger</span></a>
+</nav>
+<canvas id="mer" aria-hidden="true"></canvas>
+<div id="archipel" aria-hidden="true"></div>
+<img id="geante" loading="lazy" src="img/ui/barre-geante.webp" alt="" aria-hidden="true">
+
+<main>
+  <section id="aube">
+    <picture class="decor"><source media="(max-aspect-ratio:4/5)" srcset="img/jour/01-m.webp"><img src="img/jour/01.webp" alt="" fetchpriority="high"></picture>
+    <h1 class="titre plein" data-w>Windows <br class="m">a une île.</h1>
+    <canvas class="devant" aria-hidden="true"></canvas>
+    <p class="texte g">WowIsland remplace la barre des tâches par du verre et pose une île en haut de l'écran.<span class="plus"> Elle change de forme selon ce qui se passe sur ton PC.</span></p>
+    <p class="texte d faits">Gratuit et open source.<br>Windows 10 et 11, un seul<br>fichier de 12 Mo.</p>
+  </section>
+  <section id="notifications">
+    <picture class="decor"><source media="(max-aspect-ratio:4/5)" srcset="img/jour/02-m.webp"><img src="img/jour/02.webp" alt="" loading="lazy"></picture>
+    <picture><img class="fixe" src="img/ui/ile-whatsapp.webp" width="442" height="116" alt="L'île affiche un message WhatsApp de Maya, reçu sur l'iPhone." loading="lazy"></picture>
+    <h2 class="titre plein pose" data-w>Regarde <br class="m">en haut.</h2>
+    <p class="texte bas">Les notifications de Windows et de ton iPhone descendent de l'île, puis repartent toutes seules. Le reste de l'écran ne bouge pas.</p>
+  </section>
+  <section id="codes">
+    <picture class="decor"><source media="(max-aspect-ratio:4/5)" srcset="img/jour/03-m.webp"><img src="img/jour/03.webp" alt="" loading="lazy"></picture>
+    <picture><img class="fixe" src="img/ui/ile-code-copie.webp" width="402" height="124" alt="L'île affiche le code de connexion GitHub 482910, déjà copié." loading="lazy"></picture>
+    <h2 class="titre" data-w>Le code est<br>déjà copié.</h2>
+    <p class="texte d">Un mail de connexion arrive dans Gmail : l'île lit le code, le copie et te le montre. Tu n'as plus qu'à coller.</p>
+  </section>
+  <section id="barre">
+    <picture class="decor"><source media="(max-aspect-ratio:4/5)" srcset="img/jour/04-m.webp"><img src="img/jour/04.webp" alt="" loading="lazy"></picture>
+    <picture><img class="fixe" src="img/ui/barre-geante-vue.webp" width="1440" height="266" alt="La barre de WowIsland : l'heure, le menu Démarrer et les applis, sur du verre." loading="lazy"></picture>
+    <h2 class="titre grand" data-w>La barre<br>est en verre.</h2>
+    <p class="texte bas clair">C'est elle qui te guide depuis le début. Sur ton PC, elle remplace la barre des tâches : tes applis, la météo, le Wi-Fi, l'heure, et le fond d'écran qui se plie dessous.</p>
+  </section>
+  <section id="outils" class="nuit">
+    <picture class="decor"><source media="(max-aspect-ratio:4/5)" srcset="img/jour/05-m.webp"><img src="img/jour/05.webp" alt="" loading="lazy"></picture>
+    <h2 class="titre carte" data-w>Chaque outil<br>a son île.</h2>
+  </section>
+  <section id="musique">
+    <picture class="decor"><source media="(max-aspect-ratio:4/5)" srcset="img/jour/06-m.webp"><img src="img/jour/06.webp" alt="" loading="lazy"></picture>
+    <picture><source media="(max-aspect-ratio:4/5)" srcset="img/ui/ile-paroles.webp" width="360" height="70"><img class="fixe" src="img/ui/ile-musique.webp" width="478" height="587" alt="L'île ouverte sur le lecteur : un morceau en cours, un live et une vidéo juste en dessous, et les paroles." loading="lazy"></picture>
+    <h2 class="titre colonne" data-w>Elle prend<br>la couleur<br>de ta <br class="l">musique.</h2>
+    <p class="texte d">Un live, une vidéo et un album en même temps : l'île les suit tous. La musique passe devant, les autres attendent juste en dessous.<span class="plus"><br><br>La pochette donne sa teinte à l'île, et les paroles défilent en rythme.</span></p>
+  </section>
+  <section id="telechargements" class="nuit">
+    <picture class="decor"><source media="(max-aspect-ratio:4/5)" srcset="img/jour/07-m.webp"><img src="img/jour/07.webp" alt="" loading="lazy"></picture>
+    <picture><img class="fixe" src="img/ui/ile-telechargement.webp" width="232" height="72" alt="L'île montre un téléchargement en cours." loading="lazy"></picture>
+    <h2 class="titre moyen" data-w>Colle un lien.<br>C’est <br class="l">téléchargé.</h2>
+    <p class="texte sous">YouTube, TikTok, X, Reddit : copie l'adresse, l'île propose la suite. L'anneau se remplit, le fichier est là, et tu peux l'envoyer sur ton téléphone.</p>
+  </section>
+  <section id="vocal" class="nuit">
+    <picture class="decor"><source media="(max-aspect-ratio:4/5)" srcset="img/jour/08-m.webp"><img src="img/jour/08.webp" alt="" loading="lazy"></picture>
+    <picture><img class="fixe" src="img/ui/ile-maya.webp" width="183" height="76" alt="L'île annonce que Maya a rejoint le salon." loading="lazy"></picture>
+    <h2 class="titre plein" data-w>Maya <br class="m">a rejoint.</h2>
+    <p class="texte sous">Qui entre, qui parle, ton micro : le salon Discord tient dans l'île. Coupe le son ou quitte sans rouvrir la fenêtre.</p>
+  </section>
+  <section id="partie" class="nuit">
+    <picture class="decor"><source media="(max-aspect-ratio:4/5)" srcset="img/jour/09-m.webp"><img src="img/jour/09.webp" alt="" loading="lazy"></picture>
+    <picture><img class="fixe" src="img/ui/ile-lol.webp" width="230" height="72" alt="L'île propose le prochain objet à acheter, Flamme-ombre, 450 or." loading="lazy"></picture>
+    <h2 class="titre" data-w>En partie,<br>elle sait<br>se taire.</h2>
+    <p class="texte sous">Un jeu en plein écran : l'île ne s'ouvre plus au passage de la souris. Sur League of Legends, elle glisse juste le prochain objet à acheter.</p>
+  </section>
+  <section id="telecharger">
+    <picture class="decor"><source media="(max-aspect-ratio:4/5)" srcset="img/jour/10-m.webp"><img src="img/jour/10.webp" alt="" loading="lazy"></picture>
+    <h2 class="titre plein" data-w>Pose-la <br class="m">sur ton écran.</h2>
+    <canvas class="devant" aria-hidden="true"></canvas>
+    <p class="texte g">Pas de compte, pas de statistiques. Tes réglages et tes mots de passe restent sur ton PC, dans un seul dossier.</p>
+    <p class="texte d liens"><a href="https://github.com/Belius303/wowisland">Code source sur GitHub</a><a href="https://github.com/Belius303/wowisland/blob/main/PRIVACY.md">Confidentialité</a><a href="https://github.com/Belius303/wowisland/blob/main/LICENSE">Licence GPL-3.0</a><a href="https://github.com/fursonek/smooth">Smooth, de fursonek</a></p>
+    <a class="monument" href="https://github.com/Belius303/wowisland/releases/latest/download/WowIsland.exe" aria-label="Télécharger WowIsland.exe, 12 Mo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 16v2.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V16"/></svg><span><b>Télécharger</b><small>WowIsland.exe, 12 Mo</small></span></a>
+  </section>
+</main>
+
+<div id="ile" aria-hidden="true"><i></i></div>
+
+
+<div id="piste" aria-hidden="true"></div>
+<p id="voix" class="lu" role="status"></p>
+<script type="module" src="app.js" onerror="document.documentElement.className='calme'"></script>
+</body>
+</html>

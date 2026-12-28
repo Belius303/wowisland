@@ -1,0 +1,157 @@
+/* WowIsland : le site est la mer, la barre est son menu, l'île est son curseur. */
+:root{--encre:#0a0a0c;--blanc:#fff;--rouge:#ff375f;--m:max(20px,5.55vw);--u:min(1vw,1.6vh);--lisse:cubic-bezier(.2,.9,.25,1);color-scheme:light;--barreurl:0px}
+@supports (height:100lvh){:root{--barreurl:calc(100lvh - 100svh)}}   /* la barre d'adresse du téléphone, quand elle est là */
+*{box-sizing:border-box;margin:0}
+html{background:#0b1420;-webkit-text-size-adjust:100%}
+body{font:500 clamp(16px,1.39vw,21px)/1.45 "Google Sans Flex",Figtree,system-ui,sans-serif;color:var(--encre);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+#mer,#archipel{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh}
+#mer{display:block}
+#archipel{overflow:hidden;visibility:hidden;cursor:grab;touch-action:pan-y}
+#archipel.tire{cursor:grabbing}
+#archipel>div{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#archipel img{position:absolute;display:block;pointer-events:none;user-select:none}
+#geante{position:fixed;left:0;top:0;transform-origin:0 0;opacity:0;pointer-events:none;max-width:none}
+.devant{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#piste{pointer-events:none}
+
+/* scènes : tout est posé sur la mer, rien ne défile, le temps passe */
+section{position:fixed;left:0;right:0;top:0;height:100vh;height:100lvh;opacity:0;pointer-events:none}   /* invisible, mais toujours lue par un lecteur d'écran */
+section.vue{opacity:1}
+section.vue a,section.vue p{pointer-events:auto}
+.decor,.decor img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.anime .decor,.anime .fixe{display:none}.anime:not(.peint) #aube{opacity:1}.anime:not(.peint) #aube .decor{display:block}.anime:not(.pret) :is(.titre,.texte,.monument){opacity:0}
+.lu{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.nuit{color:var(--blanc)}
+.titre{position:absolute;left:var(--m);top:15.5vh;font-size:calc(var(--u)*7.8);line-height:1.04;font-weight:600;letter-spacing:-.025em;white-space:nowrap;margin-left:-.045em;font-variation-settings:"wdth" var(--w,130),"ROND" 100}
+.vue .titre{will-change:opacity}
+.titre.plein{font-size:calc((100vw - 2*var(--m))/10.95)}
+#aube .titre{top:auto;bottom:calc(100vh - var(--cap,43vh) + .24em)}
+#notifications .titre{font-size:calc((100vw - 2*var(--m))/10.25);top:auto;bottom:calc(31.6vh - .235em)}
+#notifications .titre::after{content:"Regarde en haut.";position:absolute;left:0;top:100%;margin-top:-.42em;transform:scaleY(-1);opacity:.32;filter:blur(.018em);-webkit-mask:linear-gradient(0deg,#000,transparent 75%);mask:linear-gradient(0deg,#000,transparent 75%)}
+#telecharger .titre{font-size:calc((100vw - 2*var(--m))/12.95);top:auto;bottom:calc(100vh - var(--cap,38vh) + .16em)}
+.titre.grand{font-size:calc(var(--u)*9.9);top:12vh}
+.titre.moyen{font-size:calc(var(--u)*6.1)}
+.titre.colonne{font-size:calc(var(--u)*4.72);line-height:1.09;top:7.5vh}
+#vocal .titre{font-size:calc(var(--u)*8.33);top:14vh}
+.titre.carte{left:0;top:0;font-size:82px;transform-origin:0 0}
+.texte{position:absolute;max-width:22em;text-wrap:pretty}
+.texte.g{left:var(--m);top:7vh;max-width:23.5em}
+.texte.d{right:var(--m);top:7vh;width:17.5em}
+.texte.faits{width:auto}
+#codes .texte.d{top:18.5vh}
+#musique .texte.d{top:24.5vh}
+.texte.bas{left:var(--m);top:80.5vh}
+#barre .texte{top:82vh;max-width:28em}
+.clair{color:#fff}
+#telechargements .sous{left:var(--m);top:52vh}
+#vocal .sous{left:var(--m);top:32vh}
+#partie .sous{left:var(--m);top:60vh}
+.liens{width:auto!important;display:grid;gap:.5em;justify-items:end}
+.liens a{white-space:nowrap;text-decoration-thickness:1.5px;text-underline-offset:.22em;padding:.1em 0}
+.monument{position:absolute;left:var(--bx);top:var(--by);width:var(--bw);height:var(--bh);display:flex;align-items:center;justify-content:center;gap:1.4vw;border-radius:999px;color:#fff;text-decoration:none;padding-right:8.5vw}
+.monument svg{width:5vw;height:5vw;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s var(--lisse)}
+.monument b{display:block;font-weight:600;font-size:4vw;line-height:1.1;letter-spacing:-.01em;font-variation-settings:"wdth" 104,"ROND" 100}
+.monument small{font-size:1.5vw;color:#ffffffd1}
+.monument:hover svg{transform:translateY(.45vw)}
+
+/* l'île : une seule surface noire qui change de taille */
+#ile{position:fixed;z-index:6;left:50%;top:10px;background:#000;overflow:hidden;opacity:0;transform:translateX(-50%);box-shadow:0 6px 22px #0000003d,inset 0 0 0 1px #ffffff14;will-change:width,height}
+#ile i{position:absolute;display:block;background-repeat:no-repeat;transition:opacity .22s,filter .3s;left:50%;top:0}
+#ile .horloge{color:#fff;font-weight:600;font-family:"Segoe UI Variable Text","Segoe UI","Google Sans Flex",sans-serif;font-style:normal;text-align:center;font-variant-numeric:tabular-nums}
+#ile .mot{width:100%;height:100%;left:0;display:flex;align-items:center;gap:13px;padding:0 22px 0 15px;color:#fff;font:600 16px/1.3 "Segoe UI Variable Text","Segoe UI","Google Sans Flex",sans-serif}
+#ile .mot svg{flex:none;width:44px;height:44px;padding:10px;border-radius:13px;background:#0a84ff;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#ile .mot small{display:block;text-wrap:balance;font-size:13.5px;font-weight:500;color:#ffffffad}
+.calme #ile.dit{opacity:1;border-radius:34px}
+#ile i.sort{opacity:0;filter:blur(7px)}
+#ile i.entre{opacity:0;filter:blur(7px)}
+
+/* la barre : la vraie, avec les chapitres à la place des applis ; le verre est peint par gl.js dessous */
+#nav:focus-within{opacity:1!important}
+#nav{position:fixed;z-index:5;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;padding:6px;border-radius:23px;color:#fff;font:600 17px/1 "Segoe UI Variable Text","Segoe UI","Google Sans Flex",sans-serif;box-shadow:inset 0 0 0 1px #ffffff26;transition:opacity .25s}
+.case{height:48px;border-radius:17px;background:#14141c70;box-shadow:inset 0 0 0 1px #ffffff14;display:flex;align-items:center;gap:10px;padding:0 13px;text-decoration:none;color:inherit;position:relative}
+.accueil img{width:54px;display:block}
+.case svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.meteo{min-width:80px}.meteo .soleil{stroke:#ffd34d}.meteo .lune{stroke:#c9d6ff}
+.meteo:not(.nuit) .lune,.meteo.nuit .soleil{display:none}
+.heure{min-width:142px;gap:11px}.heure .jour{color:#ff5c7c;font-size:25px;font-weight:700}
+.heure .date{display:grid;gap:2px;font-size:12px}.heure .date i{font-style:normal}.heure .date i+i{opacity:.78;font-weight:500}
+.heure .h{font-size:20px;font-variant-numeric:tabular-nums}
+.applis{padding:0 7px;gap:4px}
+.applis a{position:relative;width:42px;height:38px;border-radius:12px;display:grid;place-items:center;transition:background .25s}
+.applis img{width:28px;height:28px;object-fit:contain;margin-top:-4px;transition:transform .35s var(--lisse)}
+.applis a:hover img{transform:translateY(-2px) scale(1.09)}
+.applis a::after,.accueil::after{content:"";position:absolute;left:50%;bottom:-1px;height:4px;width:4px;border-radius:2px;background:#ffffffb8;transform:translateX(-50%) scale(0);transition:width .45s var(--lisse),transform .3s,background .3s}
+.accueil::after{bottom:3px}
+.applis a.vu::after{transform:translateX(-50%) scale(1)}
+.applis a.ici{background:#ffffff2b;box-shadow:inset 0 0 0 1px #ffffff26}
+.applis a.ici::after,.accueil.ici::after{width:16px;background:var(--rouge);transform:translateX(-50%) scale(1)}
+.applis a::before{content:attr(data-nom);position:absolute;left:50%;bottom:calc(100% + 16px);padding:7px 12px;border-radius:11px;background:#000;font-size:14px;white-space:nowrap;transform:translate(-50%,8px) scale(.8);opacity:0;pointer-events:none;transition:.3s var(--lisse)}
+.applis a:hover::before,.applis a:focus-visible::before{opacity:1;transform:translate(-50%,0)}
+.dl{background:#fff;color:#000;font-size:15.5px;padding:0 17px;gap:8px;transition:transform .35s var(--lisse)}
+.dl:hover{transform:scale(1.04)}.dl svg{width:20px;height:20px;stroke-width:2.3}
+a:focus-visible{outline:3px solid #0a84ff;outline-offset:3px}
+
+@media (max-width:900px){
+  .meteo,.heure .date,.heure .jour{display:none}.heure{min-width:0}
+}
+@media (max-width:760px){
+  #nav{gap:5px;padding:5px;border-radius:22px}.case{padding:0 11px}.accueil,.applis a:not(.ici){display:none}.applis{padding:0 5px}.dl{padding:0 15px}
+  #nav[data-ici=aube] .applis,#nav[data-ici=telecharger] .applis{display:none}
+}
+/* tenu debout : le film est un autre cadrage, le texte se range autour */
+br.m{display:none}
+@media (max-aspect-ratio:4/5){
+  :root{--m:max(22px,5vw);--bas:calc(92px + var(--barreurl))}
+  body{font-size:clamp(16px,2.4vw,24px)}
+  br.m{display:inline}br.l{display:none}
+  .titre,.titre.plein,.titre.grand,.titre.moyen,.titre.colonne{left:var(--m);top:17vh;font-size:var(--f);line-height:1.04}
+  .texte{left:var(--m)!important;right:var(--m)!important;width:auto!important;max-width:34em!important}
+  .texte.faits{display:none}
+  #aube .titre{--f:16.4vw;font-size:var(--f);top:auto}#aube .texte.g{top:auto;bottom:var(--bas);color:#fff}
+  #notifications .titre{--f:16.8vw;top:auto;bottom:calc(100vh - var(--hz) + .02em);font-size:var(--f)}
+  #notifications .titre::after{content:"Regarde\A en haut.";white-space:pre}
+  #notifications .texte{top:15.5vh}
+  #codes .titre{--f:13vw;top:16.5vh}#codes .texte.d{top:calc(16.5vh + 2.2*13vw + 20px)}
+  #barre .titre{--f:11.9vw}#barre .texte{top:auto;bottom:var(--bas)}
+  #musique .titre{--f:10.2vw;top:9.5vh}#musique .texte.d{top:calc(9.5vh + 3.3*10.2vw + 14px)}.texte .plus{display:none}
+  #telechargements .titre{--f:8.9vw;top:11vh}#telechargements .sous{top:auto;bottom:var(--bas)}
+  #vocal .titre{--f:16.4vw;font-size:var(--f);top:11vh}#vocal .sous{top:calc(11vh + 2.35*16.4vw);right:auto!important;width:71vw!important}
+  #partie .titre{--f:12.6vw;top:11vh}#partie .sous{top:calc(11vh + 3.2*12.6vw + 26px)}
+  #telecharger .titre{--f:10.6vw;font-size:var(--f);top:auto}
+  .liens{top:auto!important;bottom:var(--bas);color:#fff;display:grid;grid-template-columns:auto auto;justify-content:space-between;justify-items:start;gap:.7em 0}
+  @media (max-width:380px){.liens{font-size:15px}}
+  .monument{padding-right:7vw}.monument svg{display:none}.monument span{text-align:center}.monument b{font-size:5vw}.monument small{font-size:3.3vw}
+}
+
+@media (max-height:740px) and (min-aspect-ratio:4/5){
+  #aube .titre{bottom:calc(100vh - var(--cap,43vh) + .07em)}
+  .texte.g,.texte.d{top:5vh}.liens{grid-template-columns:auto auto;gap:.4em 1.6em}
+}
+
+/* téléphone couché : tout se tasse, l'île la première */
+@media (max-height:500px) and (min-aspect-ratio:4/5){
+  body{font-size:13px}
+  #nav{transform:translateX(-50%) scale(.76);transform-origin:50% 100%;bottom:6px}
+  .texte.g{max-width:31em}#notifications .texte{top:7vh;max-width:16em}
+  #codes .titre{top:23vh}#musique .texte.d{top:14vh}
+  .calme .fixe{zoom:.66}
+}
+/* l'île parle : le texte qu'elle couvrirait s'efface */
+#telecharger .texte.g{transition:opacity .25s}
+@media (max-width:1700px){.parle #telecharger .texte.g{opacity:0!important}}
+
+/* la page telle quelle : dix images fixes, dans l'ordre, qu'on lit comme une page */
+.calme :is(#mer,#archipel,#geante,#ile:not(.dit),.devant,#piste){display:none}
+.calme section{position:relative;opacity:1;overflow:hidden}
+.calme section :is(a,p){pointer-events:auto}
+.calme .titre{--w:130!important;opacity:1!important}
+.calme .titre.carte{left:var(--m);top:70vh;font-size:calc(var(--u)*5.7)}
+.calme .fixe{position:absolute;left:50%;top:0;transform:translateX(-50%);max-width:calc(100vw - 8px);height:auto}.calme #barre .fixe{top:48.4vh;max-width:none;height:auto}
+.calme :is(.titre,.texte){z-index:1}
+.calme #nav{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);background:#1c1c2459}
+
+@media (max-aspect-ratio:4/5){
+  .calme .titre.carte{top:62vh;font-size:8.6vw}
+  .calme #barre .fixe{top:auto;bottom:29vh;left:-24vw;height:max(12.4vh,23vw);width:auto;transform:none;background:#0a34466b;box-shadow:inset 0 1.5px #ffffff7a,inset 0 -1.5px #ffffff7a;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+}
