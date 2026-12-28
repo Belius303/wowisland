@@ -85,19 +85,21 @@ fn head(ui: &mut Ui, a: &mut Rect, title: &str, sub: &str) {
     ui.text(sub, a.cut_top(24.0), 13.5, 400, ui.c.dim);
     a.cut_top(18.0);
 }
-/// The mark of the app, as on its icon: the island on a coloured ground, with a cover and a wave.
+/// The mark of the app, as on its icon (`icons/draw.py`): the island alone, with a cover and a wave.
 pub fn mark(ui: &Ui, r: Rect) {
     use smooth_core::color::{rgb, Blend, Color};
-    let k = r.h / 40.0;
+    let k = r.w / 256.0;
     let p = &ui.p;
-    p.fill_blend(r, 9.6 * k, &Blend::new(&[(0.0, rgb(0x4f7cff)), (0.48, rgb(0x9b4dff)), (1.0, rgb(0xff5c8a))], (0.1, 0.0), (0.9, 1.0)));
-    p.stroke(r.inset(0.4, 0.4), 9.4 * k, 0.8, Color::WHITE.alpha(0.18));
-    let pill = r.center(31.0 * k, 11.5 * k);
+    let pill = r.center(r.w, 132.0 * k);
     p.fill(pill, pill.h / 2.0, Color::BLACK);
-    let art = rect(pill.x + 3.4 * k, pill.cy() - 3.2 * k, 6.4 * k, 6.4 * k);
-    p.fill_blend(art, 1.8 * k, &Blend::new(&[(0.0, rgb(0xffd166)), (0.5, rgb(0xff7a59)), (1.0, rgb(0xff3d7f))], (0.0, 0.0), (1.0, 1.0)));
-    for (i, h) in [2.6, 6.8, 4.8, 2.0].into_iter().enumerate() {
-        let x = pill.right() - 11.4 * k + i as f32 * 2.2 * k;
-        p.fill(rect(x, pill.cy() - h * k / 2.0, 1.4 * k, h * k), 0.7 * k, rgb(0x5ee6b0));
+    p.stroke(pill.inset(0.4, 0.4), pill.h / 2.0 - 0.4, 0.8, Color::WHITE.alpha(0.26));
+    let art = rect(pill.x + 32.0 * k, pill.cy() - 40.0 * k, 80.0 * k, 80.0 * k);
+    p.fill_blend(art, 22.0 * k, &Blend::new(&[(0.0, rgb(0xffd166)), (0.5, rgb(0xff7a59)), (1.0, rgb(0xff3d7f))], (0.0, 0.0), (1.0, 1.0)));
+    for (d, alpha) in [(34.0, 0.35), (13.6, 0.85)] {
+        p.fill(art.center(d * k, d * k), d * k / 2.0, Color::WHITE.alpha(alpha));
+    }
+    for (i, (h, col)) in [(44.0, 0x54dac5), (92.0, 0x61e1b6), (62.0, 0x6de9a9), (28.0, 0x77ef9f)].into_iter().enumerate() {
+        let x = pill.x + (140.0 + i as f32 * 22.0) * k;
+        p.fill(rect(x, pill.cy() - h * k / 2.0, 13.0 * k, h * k), 6.5 * k, rgb(col));
     }
 }

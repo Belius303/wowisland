@@ -27,6 +27,11 @@ use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 
+/// What the people of the demonstration say, in the language of the picture.
+fn or(en: &'static str, fr: &'static str) -> &'static str {
+    if smooth_core::i18n::lang() == smooth_core::i18n::LangCode::Fr { fr } else { en }
+}
+
 /// `what out.png [light] [pl] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [cfg=config.toml]`; with an accent the
 /// picture is used as it is, so that several views can be put back into one scene.
 pub fn run(args: &[String]) -> Result<()> {
@@ -200,15 +205,15 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             let web = "F0DC299D809B9700";
             let song = st.media.all[0].track.clone();
             let song = os::media::Track { app: "spotifast.exe".into(), cover: Some(cover), ..song };
-            let live = os::media::Track { key: 2, app: web.into(), title: "ON FINIT LE JEU 😊 | !planning #265".into(), artist: "MayaPlays".into(), album: String::new(), cover: face([190, 90, 60]), duration: 0.0, endless: true, can_next: false, can_prev: false, can_seek: false, current: false, at: now, ..song.clone() };
-            let video = os::media::Track { key: 3, app: web.into(), title: "J'ai construit une cabane en 24 heures".into(), artist: "Leo Bricole".into(), album: String::new(), cover: face([60, 90, 200]), duration: 1480.0, position: 402.0, can_next: true, can_prev: false, can_seek: true, current: false, at: now, ..song.clone() };
+            let live = os::media::Track { key: 2, app: web.into(), title: or("FINISHING THE GAME 😊 | !schedule #265", "ON FINIT LE JEU 😊 | !planning #265").into(), artist: "MayaPlays".into(), album: String::new(), cover: face([190, 90, 60]), duration: 0.0, endless: true, can_next: false, can_prev: false, can_seek: false, current: false, at: now, ..song.clone() };
+            let video = os::media::Track { key: 3, app: web.into(), title: or("I built a cabin in 24 hours", "J'ai construit une cabane en 24 heures").into(), artist: "Leo Bricole".into(), album: String::new(), cover: face([60, 90, 200]), duration: 1480.0, position: 402.0, can_next: true, can_prev: false, can_seek: true, current: false, at: now, ..song.clone() };
             st.media.hear(match name {
                 "top-live" | "top-music-live" | "home-live" | "bar-live" => vec![live],
                 "top-video" | "top-music-video" | "bar-video" => vec![video, os::media::Track { playing: false, ..song }],
                 "top-music-both" | "home-both" => vec![live, song, os::media::Track { playing: false, app: "chrome.exe".into(), ..video }],
                 _ => vec![live, song],
             });
-            st.media.look(["MayaPlays - Twitch — Zen Browser", "J'ai construit une cabane en 24 heures - YouTube"].into_iter());
+            st.media.look(["MayaPlays - Twitch — Zen Browser", or("I built a cabin in 24 hours - YouTube", "J'ai construit une cabane en 24 heures - YouTube")].into_iter());
             st.arrange();
             (st.wow.secret, st.wow.lol, st.wow.games, st.wow.discord) = (None, None, Default::default(), Default::default());
             (st.wow.grab_jobs, st.wow.downloads) = (vec![], vec![]);
@@ -244,7 +249,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             quiet(st);
             match name {
                 "top-timer" => st.timer = Some(Timer { total: 1500, ends: Instant::now() + Duration::from_secs(1104), paused: None, focus: true }),
-                "top-phone" => st.wow.iphone = wowisland_wow::iphone::PhoneState { connected: true, name: "iPhone de Leo".into(), battery: Some(64), via: "bluetooth".into(), ..Default::default() },
+                "top-phone" => st.wow.iphone = wowisland_wow::iphone::PhoneState { connected: true, name: or("Leo's iPhone", "iPhone de Leo").into(), battery: Some(64), via: "bluetooth".into(), ..Default::default() },
                 "top-lol-compact" => st.wow.lol = lol,
                 "top-download" => st.wow.grab_jobs = jobs,
                 _ => {
@@ -281,12 +286,12 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             let kind = match name {
                 "top-grab-offer" => TopTransientKind::GrabOffer { url: "https://www.youtube.com/watch?v=demo".into(), host: "youtube.com".into(), music: false },
                 "top-notif" => TopTransientKind::Notif { note: st.notes[0].clone(), phone: false },
-                "top-notif-ios" => ios("WhatsApp", "net.whatsapp.WhatsApp", "Maya", "On se retrouve devant le ciné à 20 h ?"),
-                "top-notif-long" => ios("Instagram", "com.burbn.instagram", "leo.photos", "A répondu à ta story : c'est où cet endroit, la lumière est folle, il faut absolument qu'on y retourne ensemble cet été"),
-                "top-notif-one" => ios("Discord", "com.hammerandchisel.discord", "Discord", "Maya a commencé un appel dans Dev"),
-                "top-mail" => TopTransientKind::Mail { account: "ada@gmail.com".into(), from: "Mullvad".into(), subject: "Facture mensuelle".into(), snippet: "Merci pour votre renouvellement.".into() },
-                "top-charge" => TopTransientKind::Charge { name: "iPhone de Leo".into(), battery: Some(82), charging: true, full: false },
-                "top-charge-low" => TopTransientKind::Charge { name: "iPhone de Leo".into(), battery: Some(12), charging: false, full: false },
+                "top-notif-ios" => ios("WhatsApp", "net.whatsapp.WhatsApp", "Maya", or("Meet you outside the cinema at 8?", "On se retrouve devant le ciné à 20 h ?")),
+                "top-notif-long" => ios("Instagram", "com.burbn.instagram", "leo.photos", or("Replied to your story: where is this place, the light is unreal, we have to go back there together this summer", "A répondu à ta story : c'est où cet endroit, la lumière est folle, il faut absolument qu'on y retourne ensemble cet été")),
+                "top-notif-one" => ios("Discord", "com.hammerandchisel.discord", "Discord", or("Maya started a call in Dev", "Maya a commencé un appel dans Dev")),
+                "top-mail" => TopTransientKind::Mail { account: "ada@gmail.com".into(), from: "Mullvad".into(), subject: or("Monthly invoice", "Facture mensuelle").into(), snippet: or("Thank you for renewing.", "Merci pour votre renouvellement.").into() },
+                "top-charge" => TopTransientKind::Charge { name: or("Leo's iPhone", "iPhone de Leo").into(), battery: Some(82), charging: true, full: false },
+                "top-charge-low" => TopTransientKind::Charge { name: or("Leo's iPhone", "iPhone de Leo").into(), battery: Some(12), charging: false, full: false },
                 "top-presence" => TopTransientKind::DiscordPresence { name: "Maya".into(), avatar: String::new(), joined: true },
                 "top-done" => TopTransientKind::Done { title: "Northern Lights 4K.mp4".into(), sub: "1080p · 184 MB".into(), path: r"C:\Windows\notepad.exe".into(), thumb: String::new(), music: false },
                 "top-toast" => TopTransientKind::Toast { title: tr("Copied").into(), body: String::new(), glyph: crate::ui::g::CHECK, bad: false },
@@ -355,9 +360,9 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                         face: None,
                         link: None,
                     };
-                    st.notes.insert(0, ios(901, "WhatsApp", "net.whatsapp.WhatsApp", "Maya", "On se retrouve devant le ciné à 20 h ?", 20));
-                    st.notes.insert(1, ios(902, "WhatsApp", "net.whatsapp.WhatsApp", "Leo", "J'ai les places, rangée F, je te les envoie dès que je suis rentré à la maison", 400));
-                    st.notes.insert(2, ios(903, "Instagram", "com.burbn.instagram", "leo.photos", "A aimé ta photo", 900));
+                    st.notes.insert(0, ios(901, "WhatsApp", "net.whatsapp.WhatsApp", "Maya", or("Meet you outside the cinema at 8?", "On se retrouve devant le ciné à 20 h ?"), 20));
+                    st.notes.insert(1, ios(902, "WhatsApp", "net.whatsapp.WhatsApp", "Leo", or("Got the seats, row F, sending them as soon as I am home", "J'ai les places, rangée F, je te les envoie dès que je suis rentré à la maison"), 400));
+                    st.notes.insert(2, ios(903, "Instagram", "com.burbn.instagram", "leo.photos", or("Liked your photo", "A aimé ta photo"), 900));
                 }
                 _ => {}
             }
@@ -940,7 +945,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     ));
     st.wow.gmail_statuses = vec![wowisland_wow::gmail::GmailStatus { account: "ada@gmail.com".into(), ok: true, message: "IDLE actif".into() }];
     st.wow.mails = vec![
-        ("ada@gmail.com".into(), "GitHub".into(), "Code de connexion".into(), "Votre code de vérification est 482910.".into()),
+        ("ada@gmail.com".into(), "GitHub".into(), or("Login code", "Code de connexion").into(), or("Your verification code is 482910.", "Votre code de vérification est 482910.").into()),
         ("ada@gmail.com".into(), "Mullvad".into(), "Facture mensuelle".into(), "Merci pour votre renouvellement.".into()),
     ];
     st.wow.grab_setup = serde_json::json!({ "ready": true });
@@ -957,7 +962,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     demo_job.eta = Some(8);
     st.wow.grab_jobs = vec![demo_job];
     st.wow.localsend_devices = vec![wowisland_wow::localsend::Device {
-        alias: "iPhone de Leo".into(),
+        alias: or("Leo's iPhone", "iPhone de Leo").into(),
         ip: "192.168.1.42".into(),
         port: 53317,
         https: true,
@@ -1014,8 +1019,8 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         }
     ]);
     st.wow.claude_messages = vec![
-        ClaudeChatMsg { user: true, text: "Optimise le rendu Direct2D de l'île.".into(), tool: None },
-        ClaudeChatMsg { user: false, text: "Surface réutilisée via windows.UI.Composition : 0 ms de polling CPU.".into(), tool: None },
+        ClaudeChatMsg { user: true, text: or("Make the island paint faster.", "Optimise le rendu Direct2D de l'île.").into(), tool: None },
+        ClaudeChatMsg { user: false, text: or("It now keeps its surface between two frames.", "Elle garde maintenant sa surface d'une image à l'autre.").into(), tool: None },
     ];
     let item = |id, name: &str, owned, reason: Option<&str>| wowisland_wow::lol::Item {
         id,
@@ -1035,13 +1040,13 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         style: Some("Agressif".into()),
         skill_max: Some("Q > W > E".into()),
         build: vec![
-            item(6657, "Malignité", true, None),
+            item(6657, or("Malignance", "Malignité"), true, None),
             item(3020, "Bottes de sorcier", true, None),
-            item(4645, "Flamme-ombre", false, Some("Burst")),
+            item(4645, or("Shadowflame", "Flamme-ombre"), false, Some("Burst")),
             item(3089, "Coiffe de Rabadon", false, Some("Core")),
             item(3157, "Sablier de Zhonya", false, Some("Anti-Syndra")),
         ],
-        next: Some(item(4645, "Flamme-ombre", false, Some("Burst"))),
+        next: Some(item(4645, or("Shadowflame", "Flamme-ombre"), false, Some("Burst"))),
         missing: Some(450),
         buyable_comp: Some("Alternateur Hextech".into()),
         enemy_ad_pct: Some(54),
@@ -1055,12 +1060,12 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
             wowisland_wow::lol::Tip { text: "Push la wave avant 0:42 pour la prio Drake.".into(), kind: "obj", prio: 1 },
             wowisland_wow::lol::Tip { text: "Punish Syndra quand son E est en cooldown.".into(), kind: "lane", prio: 2 },
         ],
-        hint: Some("All-in niveau 6 dès que son E est utilisé.".into()),
+        hint: Some(or("All-in at level 6 once their E is used.", "All-in niveau 6 dès que son E est utilisé.").into()),
         loading: false,
     });
     st.wow.iphone = wowisland_wow::iphone::PhoneState {
         connected: true,
-        name: "iPhone de Leo".into(),
+        name: or("Leo's iPhone", "iPhone de Leo").into(),
         battery: Some(84),
         charging: true,
         full: false,
@@ -1076,7 +1081,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         phone_link_running: true,
         phone_link_ever_notified: true,
         bluetooth_connected: true,
-        bluetooth_name: "iPhone de Leo".into(),
+        bluetooth_name: or("Leo's iPhone", "iPhone de Leo").into(),
         bluetooth_battery: Some(84),
         last: st.wow.iphone.clone(),
     });

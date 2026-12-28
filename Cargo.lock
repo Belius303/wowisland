@@ -1689,7 +1689,7 @@ checksum = "149309498a5f7334b12ddae0cad8aba81ce785fe91755068867e017cf98fee46"
 
 [[package]]
 name = "smooth-compose"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "smooth-motion",
  "smooth-shapes",
@@ -1700,7 +1700,7 @@ dependencies = [
 
 [[package]]
 name = "smooth-core"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -1710,11 +1710,11 @@ dependencies = [
 
 [[package]]
 name = "smooth-motion"
-version = "2.0.0"
+version = "2.0.1"
 
 [[package]]
 name = "smooth-platform"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "smooth-core",
  "windows",
@@ -1724,14 +1724,14 @@ dependencies = [
 
 [[package]]
 name = "smooth-shapes"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "smooth-shell"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "serde_json",
  "smooth-compose",
@@ -2383,7 +2383,7 @@ dependencies = [
 
 [[package]]
 name = "wowisland-wow"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "arboard",
  "base64 0.22.1",
