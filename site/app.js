@@ -30,6 +30,14 @@ const sx = (u) => W / 2 + (u - .5) * film[0] * Math.max(W / film[0], H / film[1]
 const nav = $('#nav'), ile = $('#ile'), geante = $('#geante'), archipel = $('#archipel'), monde = archipel.appendChild(document.createElement('div'));
 const secs = Object.keys(SCENE).map((id) => ({ id, el: document.getElementById(id), t: document.getElementById(id).querySelector('.titre'), k: SCENE[id], w: -1 }));
 const rebord = document.createElement('div'); rebord.style.cssText = 'position:fixed;top:0;width:0;height:100vh;height:100svh;visibility:hidden'; document.body.append(rebord);
+// les titres posés sur la pilule respirent : les deux tiers de la place libre vont entre les deux, le reste au-dessus
+function aere() {
+  for (const [id, max] of [['aube', .58], ['telecharger', .5]]) {
+    const el = $('#' + id), t = $('.titre', el), cap = parseFloat(el.style.getPropertyValue('--cap')), em = parseFloat(getComputedStyle(t).fontSize);
+    const dessus = Math.max(...$$('.texte', el).map((e) => e.offsetTop + e.offsetHeight));
+    const air = haut ? (id === 'aube' ? .7 : .58) * em : clamp((cap - dessus - em * .93) * .64, em * .2, em * max); t.style.setProperty('--air', air + 'px');
+  }
+}
 function measure() {
   W = innerWidth; H = stage ? mer.clientHeight : innerHeight; S = Math.min(H, rebord.clientHeight || H); const root = racine.style;
   haut = W / H < .8; film = haut ? [780, 1690] : [1600, 1000]; hz = haut ? CAP_M.hz : .684;
@@ -37,6 +45,7 @@ function measure() {
   $('#aube').style.setProperty('--cap', sy(c1[1]) + 'px'); const f = $('#telecharger').style;
   f.setProperty('--cap', sy(c2[1]) + 'px'); f.setProperty('--bx', sx(c2[0]) + 'px'); f.setProperty('--by', sy(c2[1]) + 'px'); f.setProperty('--bw', sx(c2[2]) - sx(c2[0]) + 'px'); f.setProperty('--bh', sy(c2[3]) - sy(c2[1]) + 'px');
   root.setProperty('--hz', sy(hz) + 'px');
+  aere();
   if (!stage) return;
   $('#piste').style.height = (FIN + 1) * H + 'px';
   D = Math.min(devicePixelRatio || 1, finesse, Math.sqrt(2.8e6 / (W * H))); stage.size(W, H, D);
@@ -212,3 +221,4 @@ if (stage) {
   const suit = () => { const k = clamp(Math.round(scrollY / innerHeight), 0, secs.length - 1); poseBarre((secs[k].k[1] + secs[k].k[2]) / 2 + (k === 9 ? -30 : 0)); };
   measure(); poseBarre(0); suit(); addEventListener('scroll', suit, { passive: true }); addEventListener('resize', measure);
 }
+document.fonts?.ready.then(() => aere());

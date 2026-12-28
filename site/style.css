@@ -26,10 +26,11 @@ section.vue a,section.vue p{pointer-events:auto}
 .titre{position:absolute;left:var(--m);top:15.5vh;font-size:calc(var(--u)*7.8);line-height:1.04;font-weight:600;letter-spacing:-.025em;white-space:nowrap;margin-left:-.045em;font-variation-settings:"wdth" var(--w,130),"ROND" 100}
 .vue .titre{will-change:opacity}
 .titre.plein{font-size:calc((100vw - 2*var(--m))/10.95)}
-#aube .titre{top:auto;bottom:calc(100vh - var(--cap,43vh) + .24em)}
+/* --air : l'espace entre le titre et la pilule, calculé dans measure() selon la place qu'il y a au-dessus */
+#aube .titre{top:auto;bottom:calc(100vh - var(--cap,43vh) + var(--air,.3em) - .165em)}
 #notifications .titre{font-size:calc((100vw - 2*var(--m))/10.25);top:auto;bottom:calc(31.6vh - .235em)}
 #notifications .titre::after{content:"Regarde en haut.";position:absolute;left:0;top:100%;margin-top:-.42em;transform:scaleY(-1);opacity:.32;filter:blur(.018em);-webkit-mask:linear-gradient(0deg,#000,transparent 75%);mask:linear-gradient(0deg,#000,transparent 75%)}
-#telecharger .titre{font-size:calc((100vw - 2*var(--m))/12.95);top:auto;bottom:calc(100vh - var(--cap,38vh) + .16em)}
+#telecharger .titre{font-size:calc((100vw - 2*var(--m))/12.95);top:auto;bottom:calc(100vh - var(--cap,38vh) + var(--air,.325em) - .165em)}
 .titre.grand{font-size:calc(var(--u)*9.9);top:12vh}
 .titre.moyen{font-size:calc(var(--u)*6.1)}
 .titre.colonne{font-size:calc(var(--u)*4.72);line-height:1.09;top:7.5vh}
@@ -124,8 +125,10 @@ br.m{display:none}
   .monument{padding-right:7vw}.monument svg{display:none}.monument span{text-align:center}.monument b{font-size:5vw}.monument small{font-size:3.3vw}
 }
 
+@media (min-aspect-ratio:4/5){
+  :is(#aube,#telecharger) .texte{top:min(5vh,44px)}.liens{grid-template-columns:auto auto;gap:.4em 1.6em}#aube .texte.g{max-width:min(40em,54vw)}#aube .texte.d{width:auto}#aube .fin{display:none}#telecharger .texte.g{max-width:max(23.5em,min(40em,38vw))}
+}
 @media (max-height:740px) and (min-aspect-ratio:4/5){
-  #aube .titre{bottom:calc(100vh - var(--cap,43vh) + .07em)}
   .texte.g,.texte.d{top:5vh}.liens{grid-template-columns:auto auto;gap:.4em 1.6em}
 }
 
@@ -133,7 +136,7 @@ br.m{display:none}
 @media (max-height:500px) and (min-aspect-ratio:4/5){
   body{font-size:13px}
   #nav{transform:translateX(-50%) scale(.76);transform-origin:50% 100%;bottom:6px}
-  .texte.g{max-width:31em}#notifications .texte{top:7vh;max-width:16em}
+  .texte.g,#telecharger .texte.g{max-width:31em}#notifications .texte{top:7vh;max-width:16em}
   #codes .titre{top:23vh}#musique .texte.d{top:14vh}
   .calme .fixe{zoom:.66}
 }
