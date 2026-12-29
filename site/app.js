@@ -3,7 +3,7 @@
 import { makeStage } from './scene.js';
 import { projecteur } from './film.js';
 import { gestes } from './gestes.js';
-import { ILES, PANNEAUX } from './donnees.js';
+import { ILES, ILES_EN, PANNEAUX } from './donnees.js';
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const ease = (v) => { v = clamp(v); return v * v * (3 - 2 * v); }, ramp = (s, a, b) => ease((s - a) / (b - a));
@@ -25,6 +25,9 @@ const CIEL = [[408, '#69717f'], [470, '#7f9fc4'], [544, '#86aede'], [690, '#86ae
 const table = (T, s) => { if (s <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (s <= T[i][0]) return mix(T[i - 1][1], T[i][1], (s - T[i - 1][0]) / (T[i][0] - T[i - 1][0])); return T.at(-1)[1]; };
 
 const essai = new URLSearchParams(location.search), racine = document.documentElement;
+const RAC = new URL('.', import.meta.url).href, en = racine.lang === 'en', APP = RAC + (en ? 'img/app-en/' : 'img/app/');   // la page anglaise est dans /en/, avec ses propres images
+const DIT = en ? { jours: ['Thu', 'Fri'], envoyer: 'Send', lien: 'the link to my PC', label: 'Send the WowIsland link to my PC', copie: 'Link copied', ouvre: 'Open it on your PC', adresse: 'Open this address on your PC', pour: 'For Windows 10 and 11', arrive: 'WowIsland.exe is on its way', hesite: 'If Windows hesitates: More info, then Run anyway' }
+  : { jours: ['jeu', 'ven'], envoyer: 'Envoyer', lien: 'le lien à mon PC', label: 'Envoyer le lien de WowIsland à mon PC', copie: 'Lien copié', ouvre: 'Ouvre-le sur ton PC', adresse: 'Ouvre cette adresse sur ton PC', pour: 'Pour Windows 10 et 11', arrive: 'WowIsland.exe arrive', hesite: 'Si Windows hésite : Informations complémentaires, puis Exécuter quand même' };
 const ua = navigator.userAgent, telephone = /Android|iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 const mer = $('#mer'); let stage = null;
 if (racine.classList.contains('anime')) { try { stage = makeStage(mer); } catch (e) { console.warn(e); } if (!stage) racine.className = 'calme'; }
@@ -66,7 +69,7 @@ function measure() {
 
 // ── Le fond : une photo au repos, une vidéo pendant le passage, et un fondu entre les deux ──────────────────────
 const photos = new Map(); let vid = null, bobine = null, fond = { a: null, b: null, t0: 0, ms: 1 }, attendue = -1, cadre = 0;
-const chemin = (n) => `img/scenes/${n}${haut ? '-m' : ''}.webp`;
+const chemin = (n) => `${RAC}img/scenes/${n}${haut ? '-m' : ''}.webp`;
 function photo(i) {                                                              // décodée à côté, à la taille de l'écran, posée quand rien ne bouge
   const n = PHOTO[i]; if (photos.has(n)) return photos.get(n); const c = cadre, p = { tex: null, img: null, n }; photos.set(n, p);
   p.la = fetch(chemin(n)).then((r) => r.ok ? r.blob() : Promise.reject(r.status)).then((b) => { const l = Math.round(film[0] * Math.max(W / film[0], H / film[1]) * D * 1.05); return l < (haut ? 1170 : 2560) ? createImageBitmap(b, { resizeWidth: l, resizeQuality: 'high' }).catch(() => createImageBitmap(b)) : createImageBitmap(b); })
@@ -90,8 +93,8 @@ function prevoit(i, sens) {                                                     
 
 // ── L'île : un ressort pour la forme, un fondu pour le contenu ──────────────────────────────────────────────────
 const PASSAGE = { f: [.4135, 0, .5865, .0955], m: [.3986, .0194, .6014, .0661] };   // où se trouve la capsule du film à l'instant du relais
-const boites = ILES; let etat = null, mot = null; const F = { w: 0, h: 0, y: 10, vw: 0, vh: 0, vy: 0, tw: 0, th: 0, ty: 10, on: false };
-const src = (n) => n === 'logo' ? 'img/wowisland.svg' : `img/app/ile-${n}.webp`;
+const boites = en ? ILES_EN : ILES; let etat = null, mot = null; const F = { w: 0, h: 0, y: 10, vw: 0, vh: 0, vy: 0, tw: 0, th: 0, ty: 10, on: false };
+const src = (n) => n === 'logo' ? RAC + 'img/wowisland.svg' : `${APP}ile-${n}.webp`;
 function taille(n) {
   if (n === 'logo') { const [x0, y0, x1, y1] = haut ? PASSAGE.m : PASSAGE.f; return { w: sx(x1) - sx(x0), h: sy(y1) - sy(y0), y: sy(y0), z: 1 }; }
   const b = boites[n === 'heure' ? '0648' : n]; if (!b) return { w: 0, h: 0, y: 10, z: 1 }; const z = Math.min(1.12, (W - 24) / b[2], (H * .72) / b[3], b[3] > 200 ? Math.min(H / 900, W * .3 / b[2]) : 9, H < 500 ? .66 : 9); return { w: b[2] * z, h: b[3] * z, y: 10, z };
@@ -139,14 +142,14 @@ const chaps = $$('.applis a'), accueil = $('.accueil'); let dernier = '', ici = 
 function poseBarre(m, on) {
   const t = Math.floor(m) % 1440, txt = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
   if (txt !== dernier) {
-    dernier = txt; hh.textContent = txt; for (const e of $$('.horloge', ile)) e.textContent = txt; const j = m < 1440 ? '14' : '15'; if (hj.textContent !== j) { hj.textContent = j; d1.textContent = j === '14' ? 'jeu' : 'ven'; }
+    dernier = txt; hh.textContent = txt; for (const e of $$('.horloge', ile)) e.textContent = txt; const j = m < 1440 ? '14' : '15'; if (hj.textContent !== j) { hj.textContent = j; d1.textContent = DIT.jours[+(j !== '14')]; }
     const g = Math.round(table(DEGRE, m)) + '°'; if (deg.textContent !== g) deg.textContent = g; met.classList.toggle('nuit', m > 1235 && m < 1800);
     let ciel = CIEL[0][1]; for (const [t0, c] of CIEL) if (m >= t0) ciel = c; if (ciel !== poseBarre.ciel) { poseBarre.ciel = ciel; $('meta[name=theme-color]').content = ciel; }
   }
   if (on === ici) return; ici = on; accueil.classList.toggle('ici', on === 'aube'); nav.dataset.ici = on; let passe = on !== 'aube';
   for (const a of chaps) { const me = a.hash === '#' + on; a.classList.toggle('ici', me); if (me) { a.setAttribute('aria-current', 'step'); passe = false; } else a.removeAttribute('aria-current'); a.classList.toggle('vu', !me && (passe || on === 'telecharger')); }
 }
-const G0 = 97, G1 = 5165;                                                        // le corps de la barre dans l'image, à 4 px par pixel
+const G0 = 97, G1 = en ? 5177 : 5165;                                                        // le corps de la barre dans l'image, à 4 px par pixel
 function verre(g, glisse) {
   const b = barreNav, base = { ...b, r: 23, rim: 19, bend: 30, blur: 3.2, tint: [.10, .10, .14, .34], fil: 0 };
   if (verre.g !== g) { verre.g = g; nav.style.opacity = 1 - clamp(g * 4); nav.style.pointerEvents = g > .2 ? 'none' : ''; geante.style.visibility = g > .2 ? 'visible' : 'hidden'; geante.style.opacity = clamp((g - .22) * 2.4); }
@@ -300,12 +303,14 @@ const va = (id) => { const i = NOMS.indexOf(id); if (i < 0) return false; vers(i
 const DESCENDRE = 'M12 4v10m0 0-4-4m4 4 4-4M5 16v2.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V16', COPIER = 'M9 9h10v11H9zM5 15V4h10', bouton = $('.monument');
 // ── Le bouton : un .exe ne sert à rien sur un téléphone, alors il s'envoie le lien ──────────────────────────────
 if (telephone) {
-  $('b', bouton).textContent = 'Envoyer'; $('small', bouton).textContent = 'le lien à mon PC'; bouton.setAttribute('aria-label', 'Envoyer le lien de WowIsland à mon PC');
-  bouton.addEventListener('click', async (e) => { e.preventDefault(); const url = 'https://wowisland.netlify.app/'; try { if (navigator.share) await navigator.share({ title: 'WowIsland', url }); else { await navigator.clipboard.writeText(url); dire('Lien copié', 'Ouvre-le sur ton PC', COPIER); } } catch (x) { if (x.name !== 'AbortError') dire('wowisland.netlify.app', 'Ouvre cette adresse sur ton PC', COPIER); } });
+  $('b', bouton).textContent = DIT.envoyer; $('small', bouton).textContent = DIT.lien; bouton.setAttribute('aria-label', DIT.label);
+  bouton.addEventListener('click', async (e) => { e.preventDefault(); const url = 'https://wowisland.netlify.app/' + (en ? 'en/' : ''); try { if (navigator.share) await navigator.share({ title: 'WowIsland', url }); else { await navigator.clipboard.writeText(url); dire(DIT.copie, DIT.ouvre, COPIER); } } catch (x) { if (x.name !== 'AbortError') dire('wowisland.netlify.app', DIT.adresse, COPIER); } });
 } else {
-  if (!/Windows/.test(ua)) $('small', bouton).textContent = 'Pour Windows 10 et 11';
-  bouton.addEventListener('click', () => dire('WowIsland.exe arrive', 'Si Windows hésite : Informations complémentaires, puis Exécuter quand même', DESCENDRE));
+  if (!/Windows/.test(ua)) $('small', bouton).textContent = DIT.pour;
+  bouton.addEventListener('click', () => dire(DIT.arrive, DIT.hesite, DESCENDRE));
 }
+// ── La langue : le choix est retenu, et l'autre page s'ouvre sur la même scène ───────────────────────────────────
+$('.langue').addEventListener('click', (e) => { const a = e.currentTarget; try { localStorage.langue = a.hreflang; } catch { /* navigation privée */ } a.hash = ici && ici !== 'aube' ? ici : ''; });
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => location.reload());
 
 if (stage) {
@@ -325,9 +330,9 @@ if (stage) {
   document.addEventListener('visibilitychange', () => { avant = autrefois = performance.now(); if (!document.hidden) reveille(); });
   // la mer d'abord ; la carte et ses panneaux ensuite, sans gêner la première image
   const suite = async () => { prevoit(scene, 1); range(scene); for (let i = 0; i < 26 && scene < 2 && !trans && FILM[scene + 1] && !econome && !bobine?.a('' + (scene + 1)); i++) await new Promise((r) => setTimeout(r, 100));   // le premier passage d'abord
-    const map = new Image(); map.src = haut || palier ? 'img/archipel-m.webp' : 'img/archipel.webp';
+    const map = new Image(); map.src = haut || palier ? RAC + 'img/archipel-m.webp' : RAC + 'img/archipel.webp';
     map.decode().then(() => createImageBitmap(map)).then((b) => { const pose = () => { if (trans) return setTimeout(pose, 400); stage.map(b); stage.echauffe(); b.close(); }; pose(); }).catch(() => {});
-    for (const p of PANNEAUX) { const i = new Image(); i.decoding = 'sync'; i.src = `img/app/p-${p.n}.webp`; i.alt = ''; i.style.cssText = `left:${p.img[0]}px;top:${p.img[1]}px;width:${p.img[2]}px;height:${p.img[3]}px`; monde.append(i); }
+    for (const p of PANNEAUX) { const i = new Image(); i.decoding = 'sync'; i.src = `${APP}p-${p.n}.webp`; i.alt = ''; i.style.cssText = `left:${p.img[0]}px;top:${p.img[1]}px;width:${p.img[2]}px;height:${p.img[3]}px`; monde.append(i); }
     apprete(scene); };
   const attendre = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
   await attendre(Promise.all([photo(scene).la, document.fonts?.load('600 100px "Google Sans Flex"').catch(() => {})]), 1600);

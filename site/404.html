@@ -18,5 +18,10 @@ p{margin-top:1.4em;max-width:23em}a{color:inherit;text-underline-offset:.22em;te
 <body>
 <picture><source media="(max-aspect-ratio:4/5)" srcset="/img/scenes/09-m.webp"><img src="/img/scenes/09.webp" alt=""></picture>
 <main><h1>Ici, il n'y a<br>que la mer.</h1><p>Cette page n'existe pas, ou plus. <a href="/">Retourne sur l'île</a>.</p></main>
+<script>
+// La même page en anglais pour qui ne lit pas le français
+(function(){var c='',l=(navigator.languages&&navigator.languages[0])||navigator.language||'';try{c=localStorage.langue||''}catch(e){}
+if(/^\/en(\/|$)/.test(location.pathname)||(c?c==='en':l&&!/^fr/i.test(l))){document.documentElement.lang='en';document.title='Page not found, WowIsland';document.querySelector('h1').innerHTML='Nothing here<br>but the sea.';document.querySelector('p').innerHTML='This page does not exist, or no longer does. <a href="/en/">Back to the island</a>.'}})()
+</script>
 </body>
 </html>

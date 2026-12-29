@@ -5,7 +5,7 @@ const pomme = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(na
 
 export function projecteur(haut) {
   const lettre = haut ? 'm' : 'f', brut = new Map(), pret = new Map(); let ferme = false, voulus = [], occupe = false;
-  const charge = (c) => { if (!brut.has(c)) brut.set(c, fetch(`film/2/${lettre}${c}.mp4`).then((r) => { if (!r.ok) throw new Error(c + ' ' + r.status); return r.blob(); }).then((b) => URL.createObjectURL(b)).catch((e) => { brut.delete(c); throw e; })); return brut.get(c); };
+  const charge = (c) => { if (!brut.has(c)) brut.set(c, fetch(new URL(`film/2/${lettre}${c}.mp4`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(c + ' ' + r.status); return r.blob(); }).then((b) => URL.createObjectURL(b)).catch((e) => { brut.delete(c); throw e; })); return brut.get(c); };
   const lache = (o) => { o.mort = true; o.v.pause(); o.v.removeAttribute('src'); o.v.load(); };
   async function prepare(c) {
     const v = document.createElement('video'); v.muted = v.defaultMuted = v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.disableRemotePlayback = true;

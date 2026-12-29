@@ -6,9 +6,16 @@
 <title>WowIsland, une île pour Windows</title>
 <meta name="description" content="WowIsland remplace la barre des tâches de Windows par du verre et pose une île en haut de l'écran : musique, codes, notifications, téléchargements. Gratuit et open source.">
 <link rel="canonical" href="https://wowisland.netlify.app/">
+<link rel="alternate" hreflang="fr" href="https://wowisland.netlify.app/"><link rel="alternate" hreflang="en" href="https://wowisland.netlify.app/en/"><link rel="alternate" hreflang="x-default" href="https://wowisland.netlify.app/en/">
+<script>
+// Qui ne lit pas le français arrive sur la page anglaise, sauf s'il a choisi avec le bouton de la barre.
+(function(){var c='',l=(navigator.languages&&navigator.languages[0])||navigator.language||'';try{c=localStorage.langue||''}catch(e){}
+if((c?c==='en':l&&!/^fr/i.test(l)&&!/\/en\//.test(document.referrer))&&!/bot|crawl|spider/i.test(navigator.userAgent))location.replace('en/'+location.search+location.hash)})()
+</script>
 <meta name="theme-color" content="#69717f">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
 <meta property="og:site_name" content="WowIsland">
 <meta property="og:url" content="https://wowisland.netlify.app/">
 <meta property="og:title" content="Windows a une île.">
@@ -48,6 +55,7 @@ if(c){var p=c.getExtension('WEBGL_lose_context');p&&p.loseContext()}}catch(e){}}
     <a href="#vocal" data-nom="Vocal" aria-label="Vocal"><img src="img/icones/discord-app.webp" alt="" width="28" height="28"></a>
     <a href="#partie" data-nom="En partie" aria-label="En partie"><img src="img/icones/league.webp" alt="" width="28" height="28"></a>
   </span>
+  <a class="case langue" href="en/" hreflang="en" lang="en" aria-label="English version">EN</a>
   <a class="case dl" href="#telecharger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 16v2.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V16"/></svg><span>Télécharger</span></a>
 </nav>
 <canvas id="mer" aria-hidden="true"></canvas>

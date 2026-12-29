@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://wowisland.netlify.app"><img src="docs/en/hero.webp" alt="“Windows has an island.” The black WowIsland pill floating on the sea at dawn." width="100%"></a>
+  <a href="https://wowisland.netlify.app/en/"><img src="docs/en/hero.webp" alt="“Windows has an island.” The black WowIsland pill floating on the sea at dawn." width="100%"></a>
 </p>
 
 <p align="center">
@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/Belius303/wowisland/releases/latest/download/WowIsland.exe"><b>Download for Windows</b></a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="https://wowisland.netlify.app">Website</a>
+  <a href="https://wowisland.netlify.app/en/">Website</a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/Belius303/wowisland/releases">What's new</a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <sub>One day on the island, in 28 seconds. <a href="https://wowisland.netlify.app/wowisland.mp4">Watch it full size</a>, or <a href="https://wowisland.netlify.app">scroll through it yourself</a>.</sub>
+  <sub>One day on the island, in half a minute. <a href="https://wowisland.netlify.app/wowisland.mp4">Watch it full size</a>, or <a href="https://wowisland.netlify.app/en/">scroll through it yourself</a>.</sub>
 </p>
 
 <br>
@@ -49,7 +49,7 @@
   <tr>
     <td valign="top">
       <img src="docs/en/bar.webp" alt="The glass bar, enlarged, above a turquoise lagoon" width="100%">
-      <p>Your apps, the weather, Wi-Fi, the time: the bar takes the place of the Windows one, and the wallpaper bends underneath.</p>
+      <p>Your apps, the weather, the time: the bar takes the place of the Windows one, and the wallpaper bends underneath.</p>
     </td>
     <td valign="top">
       <img src="docs/en/tools.webp" alt="Start, quick settings, weather, calendar and AI limits, each on its own island" width="100%">
@@ -68,8 +68,8 @@
   </tr>
   <tr>
     <td valign="top">
-      <img src="docs/en/voice.webp" alt="Four people in a Discord voice channel, floating on the sea" width="100%">
-      <p>Who comes in, who is talking, your mic: the Discord channel fits in the island. Mute or leave without going back to the window.</p>
+      <img src="docs/en/voice.webp" alt="Four anime portraits in smoked glass, floating on the sea at night: a Discord voice channel" width="100%">
+      <p>Who comes in, who is talking, your mic: the Discord channel fits in the island. Mute or leave right from there.</p>
     </td>
     <td valign="top">
       <img src="docs/en/game.webp" alt="The island asleep on the sea during a game" width="100%">

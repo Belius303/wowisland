@@ -98,16 +98,20 @@ section.vue a,section.vue p{pointer-events:auto}
 .applis a::before{content:attr(data-nom);position:absolute;left:50%;bottom:calc(100% + 16px);padding:7px 12px;border-radius:11px;background:#000;font-size:14px;white-space:nowrap;transform:translate(-50%,8px) scale(.8);opacity:0;pointer-events:none;transition:.3s var(--lisse)}
 .applis a:hover::before,.applis a:focus-visible::before{opacity:1;transform:translate(-50%,0)}
 .dl{background:#fff;color:#000;font-size:15.5px;padding:0 17px;gap:8px;transition:transform .35s var(--lisse)}
+.langue{min-width:48px;justify-content:center;font-size:15px;letter-spacing:.02em;transition:background .25s}.langue:hover{background:#ffffff2b}
 .dl:hover{transform:scale(1.04)}.dl svg{width:20px;height:20px;stroke-width:2.3}
 a:focus-visible{outline:3px solid #0a84ff;outline-offset:3px}
 
-@media (max-width:900px){
+@media (max-width:980px){
   .meteo,.heure .date,.heure .jour{display:none}.heure{min-width:0}
 }
+@media (max-width:860px){.accueil{display:none}}
 @media (max-width:760px){
   #nav{gap:5px;padding:5px;border-radius:22px}.case{padding:0 11px}.accueil,.applis a:not(.ici){display:none}.applis{padding:0 5px}.dl{padding:0 15px}
   #nav[data-ici=aube] .applis,#nav[data-ici=telecharger] .applis{display:none}
+  .langue{min-width:42px;padding:0 9px}
 }
+@media (max-width:360px){.dl svg{display:none}}
 /* tenu debout : le film est un autre cadrage, le texte se range autour */
 br.m{display:none}
 @media (max-aspect-ratio:4/5){
@@ -151,6 +155,7 @@ br.m{display:none}
   .calme .fixe{zoom:.66}
 }
 @media (max-width:1100px) and (min-aspect-ratio:4/5){#aube .texte.g{max-width:50vw}}
+@media (max-width:1000px) and (min-aspect-ratio:4/5){:is(#musique,#codes) .texte.d{width:27vw}:lang(en) #codes .texte.d{width:24vw}}
 /* l'île parle : le texte qu'elle couvrirait s'efface */
 #telecharger .texte{transition:opacity .25s}
 @media (max-width:1700px){.parle #telecharger .texte{opacity:0!important}}
@@ -175,4 +180,22 @@ br.m{display:none}
   .calme .titre.carte{top:62vh;font-size:8.6vw}.calme #barre .texte{top:auto;bottom:var(--bas)}
   #telecharger{--s:max(100vw,46.15vh);--bx:calc(50vw - .448*var(--s));--bw:calc(.892*var(--s));--by:calc(50vh + .0238*var(--s));--bh:calc(.2492*var(--s))}
   .calme #barre .fixe{top:auto;bottom:36vh;left:-24vw;height:max(12.4vh,23vw);width:auto;transform:none;background:#0a34466b;box-shadow:inset 0 1.5px #ffffff7a,inset 0 -1.5px #ffffff7a;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+}
+
+/* l'anglais : mêmes places, d'autres longueurs de mots */
+:lang(en) #notifications .titre::after{content:"Look up there."}
+@media (min-aspect-ratio:4/5){
+  :lang(en) #aube .titre{font-size:calc((100vw - 2*var(--m))/13.85)}
+  :lang(en) #notifications .titre{font-size:calc((100vw - 2*var(--m))/8.9)}:lang(en) #notifications .texte.bas{bottom:calc(31.6vh + (100vw - 2*var(--m))/8.9*.86 + 2.4vh)}
+  :lang(en) #codes .titre{font-size:calc(var(--u)*7)}
+  :lang(en) .titre.moyen{font-size:calc(var(--u)*5.55)}
+  :lang(en) #telecharger .titre{font-size:calc((100vw - 2*var(--m))/14.2)}
+  :lang(en) .titre.carte{font-size:65px}
+}
+@media (max-aspect-ratio:4/5){
+  :lang(en) #notifications .titre::after{content:"Look\A up there."}
+  :lang(en) #codes .titre{--f:9.7vw}:lang(en) #codes .texte.d{top:calc(16.5vh + 2.2*9.7vw + 20px)}
+  :lang(en) #barre .titre{--f:15vw}
+  :lang(en) #partie .titre{--f:9.5vw}
+  :lang(en) #telecharger .titre{--f:9.8vw}
 }

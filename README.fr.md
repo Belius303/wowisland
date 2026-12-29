@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <sub>Une journée sur l'île, en 28 secondes. <a href="https://wowisland.netlify.app/wowisland.mp4">Regarde-la en grand</a>, ou <a href="https://wowisland.netlify.app">parcours-la toi-même</a>.</sub>
+  <sub>Une journée sur l'île, en une demi-minute. <a href="https://wowisland.netlify.app/wowisland.mp4">Regarde-la en grand</a>, ou <a href="https://wowisland.netlify.app">parcours-la toi-même</a>.</sub>
 </p>
 
 <br>
@@ -49,7 +49,7 @@
   <tr>
     <td valign="top">
       <img src="docs/fr/bar.webp" alt="La barre en verre, agrandie, au-dessus d'un lagon turquoise" width="100%">
-      <p>Tes applis, la météo, le Wi-Fi, l'heure : la barre prend la place de celle de Windows, et le fond d'écran se plie dessous.</p>
+      <p>Tes applis, la météo, l'heure : la barre prend la place de celle de Windows, et le fond d'écran se plie dessous.</p>
     </td>
     <td valign="top">
       <img src="docs/fr/tools.webp" alt="Démarrer, réglages rapides, météo, agenda et limites IA, chacun sur son île" width="100%">
@@ -68,7 +68,7 @@
   </tr>
   <tr>
     <td valign="top">
-      <img src="docs/fr/voice.webp" alt="Quatre personnes dans un salon vocal Discord, posées sur la mer" width="100%">
+      <img src="docs/fr/voice.webp" alt="Quatre portraits d'anime dans du verre fumé, posés sur la mer la nuit : un salon vocal Discord" width="100%">
       <p>Qui entre, qui parle, ton micro : le salon Discord tient dans l'île. Coupe le son ou quitte sans rouvrir la fenêtre.</p>
     </td>
     <td valign="top">
