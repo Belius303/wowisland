@@ -3,17 +3,17 @@
 @supports (height:100lvh){:root{--barreurl:calc(100lvh - 100svh)}}   /* la barre d'adresse du téléphone, quand elle est là */
 *{box-sizing:border-box;margin:0}
 html{background:#0b1420;-webkit-text-size-adjust:100%}
-body{font:500 clamp(16px,1.39vw,21px)/1.45 "Google Sans Flex",Figtree,system-ui,sans-serif;color:var(--encre);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body{font:560 clamp(18px,1.58vw,25px)/1.4 "Google Sans Flex",Figtree,system-ui,sans-serif;color:var(--encre);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit}
+.anime,.anime body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:pinch-zoom}
 #mer,#archipel{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh}
 #mer{display:block}
-#archipel{overflow:hidden;visibility:hidden;cursor:grab;touch-action:pan-y}
+#archipel{overflow:hidden;display:none;cursor:grab}
 #archipel.tire{cursor:grabbing}
 #archipel>div{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 #archipel img{position:absolute;display:block;pointer-events:none;user-select:none}
-#geante{position:fixed;left:0;top:0;transform-origin:0 0;opacity:0;pointer-events:none;max-width:none}
-.devant{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#piste{pointer-events:none}
+.coin{position:fixed;left:0;top:0;opacity:.004;pointer-events:none;z-index:1}.coin i{position:absolute;left:0;top:0;filter:blur(6px)}
+#geante{position:fixed;left:0;top:0;transform-origin:0 0;opacity:0;visibility:hidden;pointer-events:none;max-width:none;will-change:transform}
 
 /* scènes : tout est posé sur la mer, rien ne défile, le temps passe */
 section{position:fixed;left:0;right:0;top:0;height:100vh;height:100lvh;opacity:0;pointer-events:none}   /* invisible, mais toujours lue par un lecteur d'écran */
@@ -24,7 +24,7 @@ section.vue a,section.vue p{pointer-events:auto}
 .lu{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .nuit{color:var(--blanc)}
 .titre{position:absolute;left:var(--m);top:15.5vh;font-size:calc(var(--u)*7.8);line-height:1.04;font-weight:600;letter-spacing:-.025em;white-space:nowrap;margin-left:-.045em;font-variation-settings:"wdth" var(--w,130),"ROND" 100}
-.vue .titre{will-change:opacity}
+.titre{transform-origin:0 60%}.vue .titre,.vue .texte{will-change:transform,opacity}
 .titre.plein{font-size:calc((100vw - 2*var(--m))/10.95)}
 /* --air : l'espace entre le titre et la pilule, calculé dans measure() selon la place qu'il y a au-dessus */
 #aube .titre{top:auto;bottom:calc(100vh - var(--cap,43vh) + var(--air,.3em) - .165em)}
@@ -35,35 +35,43 @@ section.vue a,section.vue p{pointer-events:auto}
 .titre.moyen{font-size:calc(var(--u)*6.1)}
 .titre.colonne{font-size:calc(var(--u)*4.72);line-height:1.09;top:7.5vh}
 #vocal .titre{font-size:calc(var(--u)*8.33);top:14vh}
-.titre.carte{left:0;top:0;font-size:82px;transform-origin:0 0}
+.titre.carte{left:0;top:0;font-size:75px;line-height:1;transform-origin:0 0}
 .texte{position:absolute;max-width:22em;text-wrap:pretty}
-.texte.g{left:var(--m);top:7vh;max-width:23.5em}
+.texte.g{left:var(--m);top:7vh;max-width:22em}
 .texte.d{right:var(--m);top:7vh;width:17.5em}
 .texte.faits{width:auto}
-#codes .texte.d{top:18.5vh}
-#musique .texte.d{top:24.5vh}
+#codes .texte.d{top:17vh;width:17em}
+#musique .texte.d{top:9vh;width:16em}
 .texte.bas{left:var(--m);top:80.5vh}
-#barre .texte{top:82vh;max-width:28em}
+#notifications .texte.bas{top:auto;bottom:calc(31.6vh + (100vw - 2*var(--m))/10.25*.86 + 2.4vh);max-width:27em}
+#barre .texte{top:81vh;max-width:30em}
 .clair{color:#fff}
 #telechargements .sous{left:var(--m);top:52vh}
 #vocal .sous{left:var(--m);top:32vh}
 #partie .sous{left:var(--m);top:60vh}
+/* l'invitation : une ligne au ras de l'eau, qui s'en va au premier geste */
+.invite{position:absolute;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 60px + 5px);transform:translateX(-50%);display:flex;align-items:center;gap:.45em;color:#fff;font-size:14.5px;line-height:1.25;font-weight:600;white-space:nowrap;padding:5px 13px 6px 9px;border-radius:99px;background:#0b0b10c4;opacity:0;animation:invite .9s 2.4s var(--lisse) forwards}
+.invite svg{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;animation:descend 1.9s ease-in-out infinite}
+.parti .invite,.calme .invite,.anime:not(.pret) .invite{animation:none;opacity:0;transition:opacity .2s}.invite .doigt{display:none}
+@media (pointer:coarse){.invite .souris{display:none}.invite .doigt{display:inline}}
+@keyframes invite{to{opacity:1}}@keyframes descend{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}
 .liens{width:auto!important;display:grid;gap:.5em;justify-items:end}
 .liens a{white-space:nowrap;text-decoration-thickness:1.5px;text-underline-offset:.22em;padding:.1em 0}
-.monument{position:absolute;left:var(--bx);top:var(--by);width:var(--bw);height:var(--bh);display:flex;align-items:center;justify-content:center;gap:1.4vw;border-radius:999px;color:#fff;text-decoration:none;padding-right:8.5vw}
-.monument svg{width:5vw;height:5vw;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s var(--lisse)}
-.monument b{display:block;font-weight:600;font-size:4vw;line-height:1.1;letter-spacing:-.01em;font-variation-settings:"wdth" 104,"ROND" 100}
-.monument small{font-size:1.5vw;color:#ffffffd1}
+.monument{position:absolute;left:var(--bx);top:var(--by);width:var(--bw);height:var(--bh);display:flex;align-items:center;justify-content:center;gap:1.6vw;border-radius:999px;color:#fff;text-decoration:none}
+.monument svg{width:5.4vw;height:5.4vw;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s var(--lisse)}
+.monument b{display:block;font-weight:600;font-size:5vw;line-height:1.08;letter-spacing:-.01em;font-variation-settings:"wdth" 104,"ROND" 100}
+.monument small{font-size:1.75vw;color:#ffffffe0}
 .monument:hover svg{transform:translateY(.45vw)}
 
 /* l'île : une seule surface noire qui change de taille */
-#ile{position:fixed;z-index:6;left:50%;top:10px;background:#000;overflow:hidden;opacity:0;transform:translateX(-50%);box-shadow:0 6px 22px #0000003d,inset 0 0 0 1px #ffffff14;will-change:width,height}
+#ile{position:fixed;z-index:6;left:50%;top:0;contain:layout style;background:#000;overflow:hidden;opacity:0;transform:translateX(-50%);box-shadow:0 6px 22px #0000003d,inset 0 0 0 1px #ffffff14;will-change:transform,width,height}
+[data-palier="1"] #ile i,[data-palier="2"] #ile i{filter:none!important}
 #ile i{position:absolute;display:block;background-repeat:no-repeat;transition:opacity .22s,filter .3s;left:50%;top:0}
 #ile .horloge{color:#fff;font-weight:600;font-family:"Segoe UI Variable Text","Segoe UI","Google Sans Flex",sans-serif;font-style:normal;text-align:center;font-variant-numeric:tabular-nums}
 #ile .mot{width:100%;height:100%;left:0;display:flex;align-items:center;gap:13px;padding:0 22px 0 15px;color:#fff;font:600 16px/1.3 "Segoe UI Variable Text","Segoe UI","Google Sans Flex",sans-serif}
 #ile .mot svg{flex:none;width:44px;height:44px;padding:10px;border-radius:13px;background:#0a84ff;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #ile .mot small{display:block;text-wrap:balance;font-size:13.5px;font-weight:500;color:#ffffffad}
-.calme #ile.dit{opacity:1;border-radius:34px}
+.calme #ile.dit{opacity:1;top:10px;border-radius:34px}
 #ile i.sort{opacity:0;filter:blur(7px)}
 #ile i.entre{opacity:0;filter:blur(7px)}
 
@@ -104,25 +112,27 @@ a:focus-visible{outline:3px solid #0a84ff;outline-offset:3px}
 br.m{display:none}
 @media (max-aspect-ratio:4/5){
   :root{--m:max(22px,5vw);--bas:calc(92px + var(--barreurl))}
-  body{font-size:clamp(16px,2.4vw,24px)}
+  body{font-size:clamp(17.5px,4.55vw,26px)}
   br.m{display:inline}br.l{display:none}
   .titre,.titre.plein,.titre.grand,.titre.moyen,.titre.colonne{left:var(--m);top:17vh;font-size:var(--f);line-height:1.04}
   .texte{left:var(--m)!important;right:var(--m)!important;width:auto!important;max-width:34em!important}
   .texte.faits{display:none}
-  #aube .titre{--f:16.4vw;font-size:var(--f);top:auto}#aube .texte.g{top:auto;bottom:var(--bas);color:#fff}
+  #aube .titre{--f:16.4vw;font-size:var(--f);top:auto}#aube .texte.g{top:auto;bottom:calc(var(--bas) + 40px);color:#fff}.invite{bottom:calc(var(--bas) - 4px)}
   #notifications .titre{--f:16.8vw;top:auto;bottom:calc(100vh - var(--hz) + .02em);font-size:var(--f)}
   #notifications .titre::after{content:"Regarde\A en haut.";white-space:pre}
-  #notifications .texte{top:15.5vh}
+  #notifications .texte,#notifications .texte.bas{top:15.5vh;bottom:auto}
   #codes .titre{--f:13vw;top:16.5vh}#codes .texte.d{top:calc(16.5vh + 2.2*13vw + 20px)}
-  #barre .titre{--f:11.9vw}#barre .texte{top:auto;bottom:var(--bas)}
+  #barre .titre{--f:11.9vw}#barre .texte{top:auto;bottom:calc(36px + var(--barreurl))}
   #musique .titre{--f:10.2vw;top:9.5vh}#musique .texte.d{top:calc(9.5vh + 3.3*10.2vw + 14px)}.texte .plus{display:none}
   #telechargements .titre{--f:8.9vw;top:11vh}#telechargements .sous{top:auto;bottom:var(--bas)}
-  #vocal .titre{--f:16.4vw;font-size:var(--f);top:11vh}#vocal .sous{top:calc(11vh + 2.35*16.4vw);right:auto!important;width:71vw!important}
-  #partie .titre{--f:12.6vw;top:11vh}#partie .sous{top:calc(11vh + 3.2*12.6vw + 26px)}
+  #vocal .titre{--f:16.4vw;font-size:var(--f);top:11vh}#vocal .sous{top:calc(11vh + 2.35*16.4vw);right:auto!important;width:73vw!important}
+  #partie .titre{--f:10.8vw;top:11vh}#partie .sous{top:calc(11vh + 3.2*10.8vw + 26px)}
   #telecharger .titre{--f:10.6vw;font-size:var(--f);top:auto}
-  .liens{top:auto!important;bottom:var(--bas);color:#fff;display:grid;grid-template-columns:auto auto;justify-content:space-between;justify-items:start;gap:.7em 0}
+  .liens{top:auto!important;bottom:var(--bas);color:#fff;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.75em 1em;font-size:.94em}
   @media (max-width:380px){.liens{font-size:15px}}
-  .monument{padding-right:7vw}.monument svg{display:none}.monument span{text-align:center}.monument b{font-size:5vw}.monument small{font-size:3.3vw}
+  @media (max-width:340px){.liens{font-size:13px}.texte{font-size:16px}}
+  @media (min-width:600px){body{font-size:22px}.texte{max-width:36em!important}#vocal .titre{--f:11vw}#vocal .sous{top:calc(11vh + 2.35*11vw)}#telechargements .titre{--f:7.2vw;top:8vh}#musique .titre{--f:7.6vw;top:7vh}#musique .texte.d{top:calc(7vh + 3.3*7.6vw + 8px)}}
+  .monument svg{display:none}.monument span{text-align:center}.monument b{font-size:6.4vw}.monument small{font-size:3.7vw}
 }
 
 @media (min-aspect-ratio:4/5){
@@ -134,27 +144,35 @@ br.m{display:none}
 
 /* téléphone couché : tout se tasse, l'île la première */
 @media (max-height:500px) and (min-aspect-ratio:4/5){
-  body{font-size:13px}
+  body{font-size:14px}.invite{display:none}#aube .texte{font-size:13px}
   #nav{transform:translateX(-50%) scale(.76);transform-origin:50% 100%;bottom:6px}
   .texte.g,#telecharger .texte.g{max-width:31em}#notifications .texte{top:7vh;max-width:16em}
   #codes .titre{top:23vh}#musique .texte.d{top:14vh}
   .calme .fixe{zoom:.66}
 }
+@media (max-width:1100px) and (min-aspect-ratio:4/5){#aube .texte.g{max-width:50vw}}
 /* l'île parle : le texte qu'elle couvrirait s'efface */
-#telecharger .texte.g{transition:opacity .25s}
-@media (max-width:1700px){.parle #telecharger .texte.g{opacity:0!important}}
+#telecharger .texte{transition:opacity .25s}
+@media (max-width:1700px){.parle #telecharger .texte{opacity:0!important}}
 
 /* la page telle quelle : dix images fixes, dans l'ordre, qu'on lit comme une page */
-.calme :is(#mer,#archipel,#geante,#ile:not(.dit),.devant,#piste){display:none}
+.calme :is(#mer,#archipel,#geante,#ile:not(.dit),.invite){display:none}
 .calme section{position:relative;opacity:1;overflow:hidden}
 .calme section :is(a,p){pointer-events:auto}
 .calme .titre{--w:130!important;opacity:1!important}
-.calme .titre.carte{left:var(--m);top:70vh;font-size:calc(var(--u)*5.7)}
-.calme .fixe{position:absolute;left:50%;top:0;transform:translateX(-50%);max-width:calc(100vw - 8px);height:auto}.calme #barre .fixe{top:48.4vh;max-width:none;height:auto}
+.calme .titre.carte{left:var(--m);top:53vh;font-size:calc(var(--u)*4.8)}
+.calme #barre .texte{top:75vh}
+/* la place du bouton sur la photo, quand aucun script ne la calcule */
+#telecharger{--s:max(100vw,160vh);--bx:calc(50vw - .4125*var(--s));--bw:calc(.8255*var(--s));--by:calc(50vh - .0706*var(--s));--bh:calc(.2344*var(--s))}
+.calme .fixe{position:absolute;left:50%;top:0;transform:translateX(-50%);max-width:calc(100vw - 8px);height:auto}.calme #barre .fixe{top:47vh;left:0;transform:none;width:100vw;max-width:none;height:25vh;object-fit:cover;object-position:0 50%;background:#0a34466b;box-shadow:inset 0 1.5px #ffffff7a,inset 0 -1.5px #ffffff7a;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
 .calme :is(.titre,.texte){z-index:1}
+.calme #outils .decor img{object-position:50% 78%}   /* le calendrier passe au-dessus de la barre */
 .calme #nav{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);background:#1c1c2459}
 
 @media (max-aspect-ratio:4/5){
-  .calme .titre.carte{top:62vh;font-size:8.6vw}
-  .calme #barre .fixe{top:auto;bottom:29vh;left:-24vw;height:max(12.4vh,23vw);width:auto;transform:none;background:#0a34466b;box-shadow:inset 0 1.5px #ffffff7a,inset 0 -1.5px #ffffff7a;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+  :root{--hz:calc(50vh + .1015*max(216.7vw,100vh))}   /* l'horizon de la photo, quand aucun script ne le mesure */
+  .calme #outils .decor img{object-position:50% 50%}
+  .calme .titre.carte{top:62vh;font-size:8.6vw}.calme #barre .texte{top:auto;bottom:var(--bas)}
+  #telecharger{--s:max(100vw,46.15vh);--bx:calc(50vw - .448*var(--s));--bw:calc(.892*var(--s));--by:calc(50vh + .0238*var(--s));--bh:calc(.2492*var(--s))}
+  .calme #barre .fixe{top:auto;bottom:36vh;left:-24vw;height:max(12.4vh,23vw);width:auto;transform:none;background:#0a34466b;box-shadow:inset 0 1.5px #ffffff7a,inset 0 -1.5px #ffffff7a;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
 }
