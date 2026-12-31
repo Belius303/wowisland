@@ -112,25 +112,121 @@ fn at(p: &Pixels, x: f32, y: f32) -> V3 {
     })
 }
 
-/// Light through the material: what is left of the colours behind it. `y` goes from 0 at the top to 1 at the bottom.
-fn through(m: Material, c: V3, tint: f32, y: f32) -> V3 {
-    let raw = luma(c);
-    match m {
-        Material::Liquid | Material::Clear => {
-            // On something very bright the white writing needs a veil.
-            let c = mix(vivid(c, 1.66, 1.04), [0.06, 0.07, 0.10], smooth(0.42, 0.90, raw) * 0.34);
-            let tone = mix([0.88, 0.92, 0.98], [0.10, 0.11, 0.15], (0.45 + smooth(0.38, 0.85, raw) * 0.48).clamp(0.0, 0.92));
-            mix(c, tone, (tint * (0.95 - 0.40 * y)).clamp(0.0, 0.72))
+/// Light through the material: how it changes the colours behind it.
+struct Through {
+    saturation: f32,
+    bright: f32,
+    /// By how bright it is behind the glass, out of 255: how much is left of the colours, and what comes on top.
+    veil: Vec<(f32, V3)>,
+}
+impl Through {
+    /// At one height of the glass: `y` goes from 0 at the top to 1 at the bottom.
+    fn new(m: Material, tint: f32, y: f32) -> Through {
+        let (saturation, bright) = match m {
+            Material::Liquid | Material::Clear => (1.66, 1.04),
+            Material::Light => (1.45, 1.05),
+            Material::Frost => (1.58, 0.98),
+            Material::Dark => (1.32, 0.90),
+        };
+        let veil = |raw: f32| match m {
+            Material::Liquid | Material::Clear => {
+                // On something very bright the white writing needs a veil.
+                let dim = smooth(0.42, 0.90, raw) * 0.34;
+                let tone = mix([0.88, 0.92, 0.98], [0.10, 0.11, 0.15], (0.45 + smooth(0.38, 0.85, raw) * 0.48).clamp(0.0, 0.92));
+                let own = (tint * (0.95 - 0.40 * y)).clamp(0.0, 0.72);
+                ((1.0 - dim) * (1.0 - own), mix([0.06, 0.07, 0.10].map(|v| v * dim), tone, own))
+            }
+            Material::Light => {
+                let own = (0.48 + smooth(0.55, 0.08, raw) * 0.24 + tint * 0.46).clamp(0.48, 0.92);
+                (1.0 - own, [0.975, 0.98, 0.995].map(|v| v * own))
+            }
+            Material::Frost => {
+                let own = (0.26 + smooth(0.40, 0.88, raw) * 0.32 + tint * 0.52).clamp(0.24, 0.86);
+                (1.0 - own, mix([0.14, 0.15, 0.19], [0.09, 0.10, 0.13], y).map(|v| v * own))
+            }
+            Material::Dark => {
+                let own = (0.58 + tint * 0.40).clamp(0.56, 0.94);
+                (1.0 - own, [0.05, 0.055, 0.072].map(|v| v * own))
+            }
+        };
+        Through { saturation, bright, veil: (0..256).map(|i| veil(i as f32 / 255.0)).collect() }
+    }
+    fn see(&self, c: V3, light: V3) -> [u8; 4] {
+        let (left, own) = self.veil[(luma(c) * 255.0 + 0.5).clamp(0.0, 255.0) as usize];
+        let c = vivid(c, self.saturation, self.bright);
+        let [r, g, b] = std::array::from_fn(|i| ((c[i] * left + own[i] + light[i]).clamp(0.0, 1.0) * 255.0 + 0.5) as u8);
+        [b, g, r, 255]
+    }
+}
+
+/// What a point of the glass does to the light, wherever along the bar it is.
+struct Point {
+    /// Where red, green and blue come from. `None`: from right behind it, and blurred.
+    from: Option<[(f32, f32); 3]>,
+    /// How much of the blurred picture is seen there, and how much of the sharp one.
+    near: f32,
+    light: V3,
+}
+
+/// A row of glass where every point is alike and nothing comes from the side. That is nearly all of it, so it is done
+/// with a whole colour at a time.
+#[cfg(target_arch = "x86_64")]
+fn row<'a>(out: &mut Vec<u8>, (sharp, soft): (&'a Pixels, &'a Pixels), (x, y, n): (usize, f32, usize), p: &Point, t: &Through) {
+    use std::arch::x86_64::*;
+    let line = sharp.w as usize * 4;
+    // The rows it is made of, and how much of each colour (blue, green, red) comes from there.
+    let mut parts: Vec<(&'a [u8], [f32; 4])> = vec![];
+    let mut add = |s: &'a Pixels, i: usize, y: f32, share: f32| {
+        let y = (y - 0.5).clamp(0.0, s.h as f32 - 1.0);
+        let up = y as usize;
+        let low = y - up as f32;
+        for (at, share) in [(up, share * (1.0 - low)), ((up + 1).min(s.h as usize - 1), share * low)] {
+            if share == 0.0 {
+                continue;
+            }
+            let from = &s.bgra[at * line + x * 4..][..n * 4];
+            let k = parts.iter().position(|q| q.0.as_ptr() == from.as_ptr()).unwrap_or_else(|| {
+                parts.push((from, [0.0; 4]));
+                parts.len() - 1
+            });
+            parts[k].1[2 - i] += share / 255.0;
         }
-        Material::Light => {
-            let more = smooth(0.55, 0.08, raw) * 0.24;
-            mix(vivid(c, 1.45, 1.05), [0.975, 0.98, 0.995], (0.48 + more + tint * 0.46).clamp(0.48, 0.92))
+    };
+    let near = if std::ptr::eq(sharp, soft) { 1.0 } else { p.near };
+    for i in 0..3 {
+        match p.from {
+            None => add(soft, i, y, 1.0),
+            Some(from) => {
+                add(sharp, i, y + from[i].1, 1.0 - near);
+                add(soft, i, y + from[i].1, near);
+            }
         }
-        Material::Frost => {
-            let base = mix([0.14, 0.15, 0.19], [0.09, 0.10, 0.13], y);
-            mix(vivid(c, 1.58, 0.98), base, (0.26 + smooth(0.40, 0.88, raw) * 0.32 + tint * 0.52).clamp(0.24, 0.86))
+    }
+    let veil: &[(f32, V3); 256] = t.veil[..].try_into().unwrap();
+    unsafe {
+        let (zero, one, half, full) = (_mm_setzero_ps(), _mm_set1_ps(1.0), _mm_set1_ps(0.5), _mm_set1_ps(255.0));
+        let parts: Vec<(&[[u8; 4]], __m128)> = parts.iter().map(|(b, k)| (b.as_chunks::<4>().0, _mm_loadu_ps(k.as_ptr()))).collect();
+        let weigh = _mm_setr_ps(0.0722, 0.7152, 0.2126, 0.0);
+        let (saturation, bright) = (_mm_set1_ps(t.saturation), _mm_set1_ps(t.bright));
+        let light = _mm_setr_ps(p.light[2], p.light[1], p.light[0], 0.0);
+        for i in 0..n {
+            let mut c = zero;
+            for (b, k) in &parts {
+                let v = _mm_unpacklo_epi8(_mm_cvtsi32_si128(i32::from_le_bytes(b[i])), _mm_setzero_si128());
+                c = _mm_add_ps(c, _mm_mul_ps(_mm_cvtepi32_ps(_mm_unpacklo_epi16(v, _mm_setzero_si128())), *k));
+            }
+            let l = _mm_mul_ps(c, weigh);
+            let l = _mm_add_ps(l, _mm_movehl_ps(l, l));
+            let l = _mm_add_ss(l, _mm_shuffle_ps::<1>(l, l));
+            let (left, own) = &veil[(_mm_cvtss_f32(l) * 255.0 + 0.5) as usize & 255];
+            let l = _mm_shuffle_ps::<0>(l, l);
+            let c = _mm_mul_ps(_mm_add_ps(l, _mm_mul_ps(_mm_sub_ps(c, l), saturation)), bright);
+            let c = _mm_min_ps(_mm_max_ps(c, zero), one);
+            let c = _mm_add_ps(_mm_add_ps(_mm_mul_ps(c, _mm_set1_ps(*left)), _mm_setr_ps(own[2], own[1], own[0], 0.0)), light);
+            let c = _mm_cvttps_epi32(_mm_add_ps(_mm_mul_ps(_mm_min_ps(_mm_max_ps(c, zero), one), full), half));
+            let c = _mm_packs_epi32(c, c);
+            out.extend_from_slice(&(_mm_cvtsi128_si32(_mm_packus_epi16(c, c)) as u32 | 0xff00_0000).to_le_bytes());
         }
-        Material::Dark => mix(vivid(c, 1.32, 0.90), [0.05, 0.055, 0.072], (0.58 + tint * 0.40).clamp(0.56, 0.94)),
     }
 }
 
@@ -156,65 +252,85 @@ pub fn bake(s: &Strip, c: &Cut) -> Pixels {
     let (h1, h2) = (unit([l1[0], l1[1], l1[2] + 1.0]), unit([l2[0], l2[1], l2[2] + 1.0]));
     let rim = c.rim * if c.material == Material::Light { 0.85 } else { 1.0 };
 
+    let point = |x: usize, y: usize| {
+        let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+        // How far inside this is, and which way the nearest edge lies.
+        let (dx, dy) = (px - hw, py - hh);
+        let (qx, qy) = (dx.abs() - hw + round, dy.abs() - hh + round);
+        let deep = match c.edges {
+            Edges::Top => py,
+            Edges::Bottom => h as f32 - py,
+            _ => (round - qx.max(0.0).hypot(qy.max(0.0)) - qx.max(qy).min(0.0)).max(0.0),
+        };
+        let t = if flat { 1.0 } else { (deep / bevel).min(1.0) };
+        if t >= 0.995 {
+            return Point { from: None, near: 1.0, light: [0.0; 3] };
+        }
+        let out = match (qx > 0.0, qy > 0.0) {
+            _ if c.edges == Edges::Top => (0.0, -1.0),
+            _ if c.edges == Edges::Bottom => (0.0, 1.0),
+            (true, true) => {
+                let n = qx.hypot(qy).max(1e-4);
+                (qx / n * dx.signum(), qy / n * dy.signum())
+            }
+            _ if qx > qy => (dx.signum(), 0.0),
+            _ => (0.0, dy.signum()),
+        };
+        // A dome: steep at the edge, flat towards the middle.
+        let e = 1.0 - t;
+        let slope = e * e * (1.85 - 0.85 * e) / (1.0 - 0.82 * e * e).max(0.08).sqrt() * if lens { 1.15 } else { 0.45 };
+        let n = unit([out.0 * slope, out.1 * slope, 1.0]);
+        let mut light = [0.0; 3];
+        if rim > 0.0 {
+            let fresnel = 0.04 + 0.96 * (1.0 - n[2].clamp(0.0, 1.0)).powf(4.2);
+            let dot = |h: V3| (n[0] * h[0] + n[1] * h[1] + n[2] * h[2]).max(0.0);
+            let line = smooth(2.4, 0.2, deep / c.k);
+            let (top, low) = (smooth(0.65, -0.75, out.1), smooth(-0.35, 0.9, out.1));
+            let v = fresnel * (0.28 * top + 0.12 * low + 0.06) + dot(h1).powi(28) * 0.42 + dot(h2).powi(20) * 0.16 + line * (0.48 * top + 0.18 * low);
+            let prism = if lens { fresnel * line * c.refraction * 0.18 } else { 0.0 };
+            light = [v + prism * (0.18 * top + low), v + prism * (0.45 * top + 0.65 * low), v + prism * (top + 0.35 * low)].map(|v| v * rim);
+        }
+        // Red, green and blue are not bent alike.
+        let from = [1.0 / 1.44, 1.0 / 1.50, 1.0 / 1.57].map(|eta| {
+            let (x, y) = if lens { bend(n, eta) } else { (0.0, 0.0) };
+            (x * thick, y * thick)
+        });
+        Point { from: Some(from), near: smooth(0.0, 0.7, t), light }
+    };
+
+    // The columns where only the height counts, if any: away from the sides, and with the wallpaper pixel by pixel.
+    let straight = cfg!(target_arch = "x86_64") && ox.fract() == 0.0 && ox >= 0.0 && ox as usize + w <= s.px.w as usize;
     let mut out = Vec::with_capacity(w * h * 4);
     for y in 0..h {
-        for x in 0..w {
-            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-            // How far inside this is, and which way the nearest edge lies.
-            let (dx, dy) = (px - hw, py - hh);
-            let (qx, qy) = (dx.abs() - hw + round, dy.abs() - hh + round);
-            let deep = match c.edges {
-                Edges::Top => py,
-                Edges::Bottom => h as f32 - py,
-                _ => (round - qx.max(0.0).hypot(qy.max(0.0)) - qx.max(qy).min(0.0)).max(0.0),
+        let through = Through::new(c.material, c.tint, (y as f32 + 0.5) / h as f32);
+        let side = match c.edges {
+            _ if !straight => w,
+            Edges::All => (round - ((y as f32 + 0.5 - hh).abs() - hh + round).min(0.0)).ceil() as usize,
+            _ => 0,
+        };
+        let middle = side.min(w)..w.saturating_sub(side).max(side.min(w));
+        let slow = |out: &mut Vec<u8>, x: usize| {
+            let p = point(x, y);
+            let (wx, hy) = (ox + x as f32 + 0.5, oy + y as f32 + 0.5);
+            let glass = match p.from {
+                None => at(&soft, wx, hy),
+                Some(from) => std::array::from_fn(|i| {
+                    let (x, y) = (wx + from[i].0, hy + from[i].1);
+                    let (a, b) = (at(&sharp, x, y)[i], at(&soft, x, y)[i]);
+                    a + (b - a) * p.near
+                }),
             };
-            let t = if flat { 1.0 } else { (deep / bevel).min(1.0) };
-            let (wx, hy) = (ox + px, oy + py);
-            let mut light = [0.0; 3];
-            let glass = if t >= 0.995 {
-                at(&soft, wx, hy)
-            } else {
-                let out = match (qx > 0.0, qy > 0.0) {
-                    _ if c.edges == Edges::Top => (0.0, -1.0),
-                    _ if c.edges == Edges::Bottom => (0.0, 1.0),
-                    (true, true) => {
-                        let n = qx.hypot(qy).max(1e-4);
-                        (qx / n * dx.signum(), qy / n * dy.signum())
-                    }
-                    _ if qx > qy => (dx.signum(), 0.0),
-                    _ => (0.0, dy.signum()),
-                };
-                // A dome: steep at the edge, flat towards the middle.
-                let e = 1.0 - t;
-                let slope = e * e * (1.85 - 0.85 * e) / (1.0 - 0.82 * e * e).max(0.08).sqrt() * if lens { 1.15 } else { 0.45 };
-                let n = unit([out.0 * slope, out.1 * slope, 1.0]);
-                if rim > 0.0 {
-                    let fresnel = 0.04 + 0.96 * (1.0 - n[2].clamp(0.0, 1.0)).powf(4.2);
-                    let dot = |h: V3| (n[0] * h[0] + n[1] * h[1] + n[2] * h[2]).max(0.0);
-                    let line = smooth(2.4, 0.2, deep / c.k);
-                    let (top, low) = (smooth(0.65, -0.75, out.1), smooth(-0.35, 0.9, out.1));
-                    let v = fresnel * (0.28 * top + 0.12 * low + 0.06) + dot(h1).powi(28) * 0.42 + dot(h2).powi(20) * 0.16 + line * (0.48 * top + 0.18 * low);
-                    let prism = if lens { fresnel * line * c.refraction * 0.18 } else { 0.0 };
-                    light = [v + prism * (0.18 * top + low), v + prism * (0.45 * top + 0.65 * low), v + prism * (top + 0.35 * low)].map(|v| v * rim);
-                }
-                let near = smooth(0.0, 0.7, t);
-                let see = |dx: f32, dy: f32| mix(at(&sharp, wx + dx, hy + dy), at(&soft, wx + dx, hy + dy), near);
-                if lens {
-                    // Red, green and blue are not bent alike.
-                    let [r, g, b] = [1.0 / 1.44, 1.0 / 1.50, 1.0 / 1.57].map(|eta| {
-                        let (x, y) = bend(n, eta);
-                        see(x * thick, y * thick)
-                    });
-                    [r[0], g[1], b[2]]
-                } else {
-                    see(0.0, 0.0)
-                }
-            };
-            let v = through(c.material, glass, c.tint, py / h as f32);
-            for i in [2, 1, 0] {
-                out.push(((v[i] + light[i]).clamp(0.0, 1.0) * 255.0).round() as u8);
-            }
-            out.push(255);
+            out.extend_from_slice(&through.see(glass, p.light));
+        };
+        for x in 0..middle.start {
+            slow(&mut out, x);
+        }
+        #[cfg(target_arch = "x86_64")]
+        if !middle.is_empty() {
+            row(&mut out, (&*sharp, &*soft), (ox as usize + middle.start, oy + y as f32 + 0.5, middle.len()), &point(middle.start, y), &through);
+        }
+        for x in middle.end..w {
+            slow(&mut out, x);
         }
     }
     Pixels { w: w as u32, h: h as u32, bgra: out }

@@ -3,6 +3,7 @@
 use crate::icons::FACE;
 use crate::jobs::{self, Link, Loader, Msg};
 use crate::overlay::{in_the_middle, Overlay, Panel, Scene, Shown, Side, Slot};
+use crate::scenery::{Ask, Scenery};
 use crate::state::*;
 use crate::surface::{Place, Poke, LEAP};
 use crate::update::Answer;
@@ -94,6 +95,8 @@ pub enum Tick {
     Sites,
     Pulse,
     Mullvad,
+    /// How loud is Spotify?
+    Spotify,
 }
 
 struct TrayMenu {
@@ -142,6 +145,7 @@ pub struct Services {
     pub stats: Sender<Option<bool>>,
     pub clips: Sender<()>,
     pub loader: Loader,
+    pub scenery: Scenery,
 }
 
 /// How it was started.
@@ -274,6 +278,7 @@ impl App {
             stats: jobs::stats(&link),
             clips: jobs::clips(&link),
             loader: Loader::new(&link),
+            scenery: Scenery::start(&link),
         };
         let mut a = App {
             gfx,
@@ -556,6 +561,10 @@ impl App {
         } else if !stats {
             self.cancel(Tick::Stats);
         }
+        // A wallpaper that moves is watched for glass that can be seen, and for nothing else.
+        let glass = self.visible && !self.game && !self.solid() && self.wallpaper_glass();
+        let open = |s: &Overlay| [&self.shown.panel, &self.shown.menu].into_iter().flatten().any(|p| p.monitor == s.m.id);
+        self.to.scenery.eyes(self.screens.iter().filter(|s| glass && (s.side.shows(Island::Pill) || open(s))).map(|s| (s.m.id, s.cut())).collect());
         // The second hand: a running timer, or a song that is being looked at.
         let home = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home);
         let playing = self.st.anything_plays();
@@ -565,6 +574,10 @@ impl App {
             self.after(Tick::Second, if ms > 990 || left.is_zero() { 1 } else { ms });
         } else if (home || self.st.wow.top_expanded) && playing {
             self.after(Tick::Second, 1000);
+        }
+        // How loud Spotify is can change elsewhere, too.
+        if self.spotify_shown() && !self.waiting(Tick::Spotify) {
+            self.after(Tick::Spotify, 0);
         }
         // When does what the pill shows run out?
         let now = Instant::now();
@@ -585,6 +598,12 @@ impl App {
                 }
             }
         }
+    }
+
+    /// Whether somebody looks at the player while Spotify plays, and it can be asked.
+    fn spotify_shown(&self) -> bool {
+        let w = &self.st.wow;
+        w.top_expanded && w.top_tab == TopTab::Music && w.spotify.as_ref().is_some_and(|s| s.connected) && self.st.lead().is_some_and(|p| p.track.app.to_lowercase().contains("spotif"))
     }
 
     fn tick(&mut self, t: Tick) {
@@ -790,6 +809,11 @@ impl App {
                 }
                 self.after(Tick::Pulse, 1500);
             }
+            Tick::Spotify if self.spotify_shown() => {
+                jobs::refresh_spotify(&self.link);
+                self.after(Tick::Spotify, 5000);
+            }
+            Tick::Spotify => {}
             Tick::Mullvad => {
                 jobs::refresh_mullvad(&self.link, false);
                 self.after(Tick::Mullvad, 60_000);
@@ -1211,6 +1235,20 @@ impl App {
                 }
                 self.dirty |= topic::WALL;
             }
+            Msg::Scenery(views) => {
+                for v in views {
+                    let Some(wall) = self.walls.get_mut(&v.screen) else { continue };
+                    let soft = v.soft.map(|p| Bitmap::new(p.w, p.h, p.bgra));
+                    wall.1 = Rc::new(v.strip);
+                    if let Some(b) = &soft {
+                        wall.0 = b.clone();
+                    }
+                    if let Some(s) = self.screens.iter_mut().find(|s| s.m.id == v.screen) {
+                        let _ = s.scenery(&wall.1, v.lens, soft.as_deref());
+                    }
+                }
+                self.to.scenery.shown();
+            }
             Msg::Wallpapers(v) => {
                 st.wallpapers = v;
                 self.dirty |= topic::WALL;
@@ -1248,9 +1286,23 @@ impl App {
                     self.dirty |= topic::TOP | topic::WOW | topic::MEDIA;
                 }
             }
-            Msg::Spotify(s) => {
+            Msg::Spotify(mut s) => {
+                let mine = matches!(&self.grab, crate::input::Grab::Slide(Slide::SpotifyVolume, ..)) || st.wow.spotify_turned.is_some_and(|t| t.elapsed() < Duration::from_secs(4));
+                if let Some(old) = st.wow.spotify.as_ref().filter(|o| mine && o.device == s.device) {
+                    s.volume = s.volume.and(old.volume);
+                }
+                s.supports_volume &= st.wow.spotify_deaf.as_ref() != Some(&s.device);
                 st.wow.spotify = Some(s);
                 self.dirty |= topic::WOW | topic::TOP;
+            }
+            Msg::SpotifyDeaf(why) => {
+                if let Some(s) = &mut st.wow.spotify {
+                    (s.volume, s.supports_volume) = (None, false);
+                    st.wow.spotify_deaf = Some(s.device.clone());
+                }
+                st.wow.spotify_turned = None;
+                self.dirty |= topic::WOW | topic::TOP;
+                self.link.send(Msg::ToastMsg(why));
             }
             Msg::Mullvad(s, rel) => {
                 st.wow.mullvad = s;
@@ -1528,11 +1580,12 @@ impl App {
         self.dirty = topic::ALL;
     }
     pub fn wallpaper(&self) {
-        let v = if self.wallpaper_glass() { self.screens.iter().map(|s| (s.m.id, s.m.x, s.m.y, s.m.w, s.m.h)).collect() } else { vec![] };
-        let main = self.screens.first().map_or((0, 0), |s| (s.m.x + s.m.w / 2, s.m.y + s.m.h / 2));
+        let area = |s: &Overlay| (s.m.x, s.m.y, s.m.w, s.m.h);
+        let screens = if self.wallpaper_glass() { self.screens.iter().map(|s| (s.m.id, area(s))).collect() } else { vec![] };
+        let main = self.screens.first().map_or((0, 0, 1, 1), area);
         // The bar in its largest size, and what the edges of the glass can see beyond it.
         let reach = self.screens.iter().map(|s| 110.0 * s.scale / s.m.h.max(1) as f32).fold(0.0, f32::max);
-        jobs::wallpaper(&self.link, main, v, self.st.cfg.bar.edge == Edge::Top, reach);
+        self.to.scenery.ask(Ask { main, screens, top: self.st.cfg.bar.edge == Edge::Top, reach });
     }
 
     fn monitors(&self) -> Vec<util::Monitor> {

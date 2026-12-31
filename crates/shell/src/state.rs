@@ -536,6 +536,10 @@ pub struct WowState {
     pub lyric_idx: Option<usize>,
     // Spotify & local player
     pub spotify: Option<wowisland_wow::spotify::State>,
+    /// When its volume was last changed here: Spotify takes a moment to say so itself.
+    pub spotify_turned: Option<Instant>,
+    /// The device whose volume Spotify would not change; Windows does it instead.
+    pub spotify_deaf: Option<String>,
     pub player_tracks: Vec<wowisland_wow::player::Track>,
     pub player_now: Option<String>,
     pub local_live: Option<LocalLive>,
@@ -596,6 +600,8 @@ impl Default for WowState {
             lyric_line: None,
             lyric_idx: None,
             spotify: None,
+            spotify_turned: None,
+            spotify_deaf: None,
             player_tracks: vec![],
             player_now: None,
             local_live: None,

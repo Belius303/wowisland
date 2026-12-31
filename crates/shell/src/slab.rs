@@ -24,6 +24,8 @@ pub struct Slab {
     lens: (ContainerVisual, Layer),
     flat: Layer,
     cuts: Option<[Cut; 2]>,
+    /// The wallpaper has moved since the flat glass was made. Nobody sees that until the bar changes its size.
+    behind: bool,
 }
 
 fn paint(l: &Layer, p: Pixels) -> Result<()> {
@@ -42,7 +44,7 @@ impl Slab {
         glass.content.Children()?.InsertAtBottom(&flat.visual)?;
         glass.content.Children()?.InsertAtTop(&lens.0)?;
         glass.show()?;
-        let mut s = Slab { glass, carrier, rect: r, lens, flat, cuts: None };
+        let mut s = Slab { glass, carrier, rect: r, lens, flat, cuts: None, behind: false };
         s.restyle(cx)?;
         s.go(cx, r, None, None)?;
         Ok(s)
@@ -63,6 +65,18 @@ impl Slab {
         self.bake(cx, shape, strip)?;
         self.glass.move_to(shape, spring)
     }
+    pub fn cut(&self) -> Option<Cut> {
+        self.cuts.map(|c| c[0])
+    }
+    /// The same glass in front of a wallpaper that has moved.
+    pub fn scenery(&mut self, cut: Cut, p: Pixels) -> Result<()> {
+        // Glass that was cut anew in the meantime has seen the newest picture already.
+        if self.cut() == Some(cut) {
+            self.behind = true;
+            paint(&self.lens.1, p)?;
+        }
+        Ok(())
+    }
     fn bake(&mut self, cx: &Cx, s: Shape, strip: Option<&Strip>) -> Result<()> {
         let strip = strip.filter(|_| cx.st.cfg.bar.material != Material::Clear);
         self.lens.0.SetIsVisible(strip.is_some())?;
@@ -74,11 +88,13 @@ impl Slab {
         let whole = rect(0.0, s.rect.y, strip.px.w as f32, s.rect.h);
         let cuts = [skin::cut(cx.st, s.rect, s.radius, cx.scale, false), skin::cut(cx.st, whole, 0.0, cx.scale, true)];
         let was = self.cuts.replace(cuts);
-        if was.is_none_or(|w| w[1] != cuts[1]) || self.flat.stale() {
+        let anew = was.is_none_or(|w| w[0] != cuts[0]);
+        if was.is_none_or(|w| w[1] != cuts[1]) || self.flat.stale() || anew && self.behind {
+            self.behind = false;
             paint(&self.flat, bake(strip, &cuts[1]))?;
             self.flat.visual.SetOffset(Vector3 { X: whole.x, Y: whole.y, Z: 0.0 })?;
         }
-        if was.is_none_or(|w| w[0] != cuts[0]) || self.lens.1.stale() {
+        if anew || self.lens.1.stale() {
             paint(&self.lens.1, bake(strip, &cuts[0]))?;
             self.glass.pin(&self.lens.0, s.rect.w, s.rect.h)?;
         }

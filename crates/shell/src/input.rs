@@ -585,8 +585,20 @@ impl App {
             }
             Slide::SpotifyVolume => {
                 let pct = (v * 100.0).round().clamp(0.0, 100.0) as u8;
-                if let Some(sp) = &mut self.st.wow.spotify {
-                    sp.volume = Some(pct);
+                // Nothing to turn any more: Spotify has just refused.
+                let Some(now) = self.st.wow.spotify.as_mut().and_then(|s| s.volume.as_mut()) else { return };
+                if std::mem::replace(now, pct) != pct {
+                    self.st.wow.spotify_turned = Some(Instant::now());
+                    let link = self.link.clone();
+                    wowisland_wow::spotify::turn_volume(pct, move |e| link.send(jobs::Msg::SpotifyDeaf(e)));
+                }
+                // Turned up, it is heard again.
+                let quiet = self.st.lead().and_then(|p| crate::views::island_tabs::session(&self.st, &p.track.app)).filter(|s| s.muted).map(|s| s.exe.clone());
+                if let Some(exe) = quiet {
+                    for x in self.st.sound.sessions.iter_mut().filter(|x| x.exe == exe) {
+                        x.muted = false;
+                    }
+                    let _ = self.to.audio.send(audio::Cmd::SessionMute(exe, false));
                 }
                 self.dirty |= topic::WOW | topic::TOP;
             }
@@ -612,16 +624,6 @@ impl App {
                     let pos = l.position;
                     util::thread("local-seek", move || {
                         let _ = wowisland_wow::player::seek(pos);
-                    });
-                }
-            }
-            Slide::SpotifyVolume => {
-                if let Some(pct) = self.st.wow.spotify.as_ref().and_then(|x| x.volume) {
-                    let link = self.link.clone();
-                    util::thread("spotify-vol-end", move || {
-                        if let Err(e) = wowisland_wow::spotify::set_volume(pct) {
-                            link.send(jobs::Msg::ToastMsg(e));
-                        }
                     });
                 }
             }

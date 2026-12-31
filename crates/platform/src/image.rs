@@ -52,6 +52,14 @@ impl Pixels {
             return;
         }
         let mut tmp = vec![0u8; self.bgra.len()];
+        #[cfg(target_arch = "x86_64")]
+        if radius <= fast::MOST {
+            for _ in 0..3 {
+                fast::along(&self.bgra, &mut tmp, w, radius);
+                fast::down(&tmp, &mut self.bgra, w, radius);
+            }
+            return;
+        }
         let pass = |src: &[u8], dst: &mut [u8], n: usize, lines: usize, step: usize, line: usize| {
             for l in 0..lines {
                 let at = |i: isize| l * line + (i.clamp(0, n as isize - 1) as usize) * step;
@@ -68,6 +76,84 @@ impl Pixels {
         for _ in 0..3 {
             pass(&self.bgra, &mut tmp, w, h, 4, w * 4);
             pass(&tmp, &mut self.bgra, h, w, w * 4, 4);
+        }
+    }
+}
+
+/// The same blur, several numbers at a time. A wallpaper that moves needs it for every picture.
+#[cfg(target_arch = "x86_64")]
+mod fast {
+    use std::arch::x86_64::*;
+    /// Sums of so many bytes still fit into 16 bits.
+    pub const MOST: usize = 127;
+
+    /// Sums divided by how many numbers they are made of, rounded down.
+    struct Share(__m128i, __m128i, __m128i);
+    impl Share {
+        fn new(radius: usize) -> Share {
+            let n = 2 * radius as i32 + 1;
+            unsafe { Share(_mm_set1_epi16((65536 / n) as i16), _mm_set1_epi16(n as i16), _mm_set1_epi16(n as i16 - 1)) }
+        }
+        #[inline(always)]
+        fn of(&self, sum: __m128i) -> __m128i {
+            unsafe {
+                // This is right or one too low; what is left over tells.
+                let q = _mm_mulhi_epu16(sum, self.0);
+                let left = _mm_sub_epi16(sum, _mm_mullo_epi16(q, self.1));
+                _mm_sub_epi16(q, _mm_cmpgt_epi16(left, self.2))
+            }
+        }
+    }
+
+    /// Every row, from left to right.
+    pub fn along(from: &[u8], to: &mut [u8], w: usize, r: usize) {
+        let share = Share::new(r);
+        for (from, to) in from.chunks_exact(w * 4).zip(to.chunks_exact_mut(w * 4)) {
+            let (from, to) = (from.as_chunks::<4>().0, to.as_chunks_mut::<4>().0);
+            unsafe {
+                let zero = _mm_setzero_si128();
+                let at = |i: usize| _mm_unpacklo_epi8(_mm_cvtsi32_si128(i32::from_le_bytes(from[i.min(w - 1)])), zero);
+                let mut sum = zero;
+                for i in 0..2 * r + 1 {
+                    sum = _mm_add_epi16(sum, at(i.saturating_sub(r)));
+                }
+                for (i, to) in to.iter_mut().enumerate() {
+                    let v = share.of(sum);
+                    *to = _mm_cvtsi128_si32(_mm_packus_epi16(v, v)).to_le_bytes();
+                    sum = _mm_sub_epi16(_mm_add_epi16(sum, at(i + r + 1)), at(i.saturating_sub(r)));
+                }
+            }
+        }
+    }
+
+    /// Every column, from the top down, but a whole row at a time.
+    pub fn down(from: &[u8], to: &mut [u8], w: usize, r: usize) {
+        let (share, line) = (Share::new(r), w * 4);
+        let h = from.len() / line;
+        let row = |i: usize| &from[i.min(h - 1) * line..][..line];
+        let mut sums = vec![0u16; line];
+        for i in 0..2 * r + 1 {
+            for (s, v) in sums.iter_mut().zip(row(i.saturating_sub(r))) {
+                *s += *v as u16;
+            }
+        }
+        for (y, to) in to.chunks_exact_mut(line).enumerate() {
+            let (new, old) = (row(y + r + 1), row(y.saturating_sub(r)));
+            let whole = line / 8 * 8;
+            let eights = sums.as_chunks_mut::<8>().0.iter_mut().zip(to.as_chunks_mut::<8>().0).zip(new.as_chunks::<8>().0.iter().zip(old.as_chunks::<8>().0));
+            for ((s, to), (new, old)) in eights {
+                unsafe {
+                    let zero = _mm_setzero_si128();
+                    let wide = |b: &[u8; 8]| _mm_unpacklo_epi8(_mm_loadl_epi64(b.as_ptr() as _), zero);
+                    let sum = _mm_loadu_si128(s.as_ptr() as _);
+                    _mm_storel_epi64(to.as_mut_ptr() as _, _mm_packus_epi16(share.of(sum), zero));
+                    _mm_storeu_si128(s.as_mut_ptr() as _, _mm_sub_epi16(_mm_add_epi16(sum, wide(new)), wide(old)));
+                }
+            }
+            for i in whole..line {
+                to[i] = (sums[i] / (2 * r as u16 + 1)) as u8;
+                sums[i] = sums[i] + new[i] as u16 - old[i] as u16;
+            }
         }
     }
 }

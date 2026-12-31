@@ -242,6 +242,38 @@ pub fn set_volume(pct: u8) -> Result<(), String> {
     Ok(())
 }
 
+/// Le volume demandé en dernier, et s'il est en route.
+static TURN: Mutex<(Option<u8>, bool)> = Mutex::new((None, false));
+
+/// Règle le volume pendant que le curseur glisse : une demande à la fois, la dernière valeur l'emporte toujours.
+/// `failed` est appelé si Spotify refuse ; ce qui restait à envoyer est alors oublié.
+pub fn turn_volume(pct: u8, failed: impl FnOnce(String) + Send + 'static) {
+    {
+        let mut t = TURN.lock();
+        t.0 = Some(pct);
+        if std::mem::replace(&mut t.1, true) {
+            return;
+        }
+    }
+    std::thread::spawn(move || loop {
+        let next = {
+            let mut t = TURN.lock();
+            let next = t.0.take();
+            t.1 = next.is_some();
+            next
+        };
+        let Some(pct) = next else { break };
+        if let Err(e) = set_volume(pct) {
+            *TURN.lock() = (None, false);
+            crate::log(&format!("spotify : volume refusé ({e})"));
+            failed(e);
+            break;
+        }
+        // Spotify compte les demandes.
+        std::thread::sleep(Duration::from_millis(200));
+    });
+}
+
 /// Lecture aléatoire (on) / répétition ("off", "context", "track") de l'appareil Spotify actif.
 pub fn set_mode(shuffle: Option<bool>, repeat: Option<&str>) -> Result<(), String> {
     let token = access_token()?;

@@ -14,6 +14,7 @@ mod overlay;
 mod pick;
 mod playing;
 mod render;
+mod scenery;
 mod search;
 mod skin;
 mod slab;

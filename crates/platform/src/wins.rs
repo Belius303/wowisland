@@ -126,6 +126,24 @@ fn owner_of(h: HWND) -> Owner {
     }
 }
 
+/// Whether a program has a window on the taskbar.
+pub fn has_window(pid: u32) -> bool {
+    unsafe extern "system" fn look(h: HWND, l: LPARAM) -> BOOL {
+        unsafe {
+            let (want, found) = &mut *(l.0 as *mut (u32, bool));
+            let mut pid = 0;
+            GetWindowThreadProcessId(h, Some(&mut pid));
+            *found |= pid == *want && on_taskbar(h);
+            (!*found).into()
+        }
+    }
+    let mut seen = (pid, false);
+    unsafe {
+        let _ = EnumWindows(Some(look), LPARAM(&mut seen as *mut _ as isize));
+    }
+    seen.1
+}
+
 impl Lister {
     /// Front to back.
     pub fn list(&self) -> Vec<Win> {

@@ -171,7 +171,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 }
             }
             WM_ACTIVATE => {
-                push(Ev::Active(me, w.0 & 0xffff != WA_INACTIVE as usize));
+                let on = w.0 & 0xffff != WA_INACTIVE as usize;
+                slim(h, on);
+                push(Ev::Active(me, on));
                 // This is what gives the window the keyboard.
                 return DefWindowProcW(h, m, w, l);
             }
@@ -281,6 +283,18 @@ pub fn region(input: isize, boxes: &[(i32, i32, i32, i32, i32)]) {
             let _ = DeleteObject(one.into());
         }
         SetWindowRgn(hwnd(input), Some(all), false);
+    }
+}
+/// A window that has the keyboard and is as big as the screen passes for a game or a film: Wallpaper Engine stops for
+/// it, and the wallpaper is gone while a panel is open. One column less, and it does not. Without the keyboard it gets
+/// that back, so that the corner of the screen can be clicked.
+fn slim(h: HWND, on: bool) {
+    unsafe {
+        let mut i = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if IsWindowVisible(h).as_bool() && GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut i).as_bool() {
+            let r = i.rcMonitor;
+            let _ = SetWindowPos(h, None, 0, 0, r.right - r.left - on as i32, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        }
     }
 }
 pub fn visible(h: isize, on: bool) {

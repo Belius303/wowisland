@@ -1,16 +1,17 @@
 //! Volume, outputs, per-app volume, and the live levels behind the music animation.
 #![allow(non_snake_case)] // for `IPolicyConfig`, whose names are not ours
-use crate::util::{process_path, take};
+use crate::util::{file_stem, process_path, take};
 use crate::Post;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::time::Duration;
 use windows::core::*;
 use windows::Win32::Devices::Properties::DEVPKEY_Device_FriendlyName;
-use windows::Win32::Foundation::PROPERTYKEY;
+use windows::Win32::Foundation::{CloseHandle, PROPERTYKEY};
 use windows::Win32::Media::Audio::Endpoints::*;
 use windows::Win32::Media::Audio::*;
 use windows::Win32::System::Com::*;
+use windows::Win32::System::Diagnostics::ToolHelp::*;
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Device {
@@ -114,32 +115,86 @@ fn devices(e: &IMMDeviceEnumerator) -> Result<Vec<Device>> {
     }
 }
 
-type Control = (IAudioSessionControl2, ISimpleAudioVolume, String);
+/// Who started whom. Some programs leave the playing to another one of theirs: Spotifast has Spotify's `soloist.exe` do it, and
+/// what Windows then lists under Spotifast's own name is silent.
+struct Kin(std::collections::HashMap<u32, u32>);
+impl Kin {
+    fn now() -> Kin {
+        let mut all = std::collections::HashMap::new();
+        unsafe {
+            if let Ok(s) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) {
+                let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+                let mut more = Process32FirstW(s, &mut e).is_ok();
+                while more {
+                    all.insert(e.th32ProcessID, e.th32ParentProcessID);
+                    more = Process32NextW(s, &mut e).is_ok();
+                }
+                let _ = CloseHandle(s);
+            }
+        }
+        Kin(all)
+    }
+    /// The program this one only plays for.
+    fn owner(&self, pid: u32, exe: &str) -> Option<String> {
+        let (mut at, mut found) = (pid, None);
+        for _ in 0..6 {
+            let Some(p) = self.0.get(&at).and_then(|p| Some((*p, process_path(*p)?))) else { break };
+            at = p.0;
+            if kept_by(exe, &p.1) {
+                found = Some(p.1);
+            }
+        }
+        // With a window it is a program of its own, whoever started it.
+        found.filter(|_| !crate::wins::has_window(pid))
+    }
+}
+/// Whether a program lies in a folder named after another one.
+fn kept_by(exe: &str, owner: &str) -> bool {
+    let stem = file_stem(owner);
+    let folder = std::path::Path::new(exe).parent();
+    !stem.is_empty() && !exe.eq_ignore_ascii_case(owner) && folder.is_some_and(|f| f.iter().any(|x| x.to_string_lossy().eq_ignore_ascii_case(&stem)))
+}
+
+struct Control {
+    session: IAudioSessionControl2,
+    volume: ISimpleAudioVolume,
+    /// The program it counts as.
+    exe: String,
+    /// It is another program that plays for that one.
+    helper: bool,
+}
 fn controls(d: &IMMDevice) -> Result<Vec<Control>> {
     unsafe {
         let m: IAudioSessionManager2 = d.Activate(CLSCTX_ALL, None)?;
         let l = m.GetSessionEnumerator()?;
+        let kin = Kin::now();
         let mut out = vec![];
         for i in 0..l.GetCount()? {
             let c: IAudioSessionControl2 = l.GetSession(i)?.cast()?;
             if c.GetState()? == AudioSessionStateExpired {
                 continue;
             }
-            let exe = if c.IsSystemSoundsSession().0 == 0 { String::new() } else { c.GetProcessId().ok().and_then(process_path).unwrap_or_default() };
-            if exe.is_empty() && c.IsSystemSoundsSession().0 != 0 {
+            let volume = c.cast()?;
+            if c.IsSystemSoundsSession().0 == 0 {
+                out.push(Control { session: c, volume, exe: String::new(), helper: false });
                 continue;
             }
-            let v = c.cast()?;
-            out.push((c, v, exe));
+            let pid = c.GetProcessId().unwrap_or(0);
+            let Some(exe) = process_path(pid) else { continue };
+            let owner = kin.owner(pid, &exe);
+            out.push(Control { session: c, volume, helper: owner.is_some(), exe: owner.unwrap_or(exe) });
         }
         Ok(out)
     }
 }
 fn sessions(d: &IMMDevice) -> Vec<Session> {
+    let mut all = controls(d).unwrap_or_default();
+    // The one that is heard says how loud it is.
+    all.sort_by_key(|c| !c.helper);
     let mut out: Vec<Session> = vec![];
-    for (c, v, exe) in controls(d).unwrap_or_default() {
+    for Control { session, volume: v, exe, .. } in all {
         unsafe {
-            let s = Session { exe, volume: v.GetMasterVolume().unwrap_or(1.0), muted: v.GetMute().is_ok_and(|m| m.as_bool()), playing: c.GetState().is_ok_and(|s| s == AudioSessionStateActive) };
+            let s = Session { exe, volume: v.GetMasterVolume().unwrap_or(1.0), muted: v.GetMute().is_ok_and(|m| m.as_bool()), playing: session.GetState().is_ok_and(|s| s == AudioSessionStateActive) };
             match out.iter_mut().find(|o| o.exe == s.exe) {
                 Some(o) => o.playing |= s.playing,
                 None => out.push(s),
@@ -196,14 +251,14 @@ pub fn start(post: Post<Sound>) -> Sender<Cmd> {
                         let _ = v.SetMute(!m, std::ptr::null());
                     }
                     Cmd::Session(exe, x) => {
-                        for (_, s, _) in controls(d).unwrap_or_default().iter().filter(|c| c.2 == *exe) {
-                            let _ = s.SetMasterVolume(x.clamp(0.0, 1.0), std::ptr::null());
-                            let _ = s.SetMute(false, std::ptr::null());
+                        for s in controls(d).unwrap_or_default().iter().filter(|c| c.exe == *exe) {
+                            let _ = s.volume.SetMasterVolume(x.clamp(0.0, 1.0), std::ptr::null());
+                            let _ = s.volume.SetMute(false, std::ptr::null());
                         }
                     }
                     Cmd::SessionMute(exe, m) => {
-                        for (_, s, _) in controls(d).unwrap_or_default().iter().filter(|c| c.2 == *exe) {
-                            let _ = s.SetMute(*m, std::ptr::null());
+                        for s in controls(d).unwrap_or_default().iter().filter(|c| c.exe == *exe) {
+                            let _ = s.volume.SetMute(*m, std::ptr::null());
                         }
                     }
                     _ => {}
@@ -400,5 +455,15 @@ mod tests {
             assert_eq!(top, band, "{hz} Hz: {b:?}");
         }
         assert_eq!(bands(&vec![0.0; N], 0, 48000.0), [0.0; BANDS]);
+    }
+    #[test]
+    fn what_plays_for_a_program_counts_as_that_program() {
+        let spotifast = r"C:\Users\me\AppData\Local\Programs\Spotifast\spotifast.exe";
+        assert!(kept_by(r"C:\Users\me\AppData\Local\paolino\spotifast\data\soloist\builds\1\soloist.exe", spotifast));
+        assert!(!kept_by(spotifast, spotifast));
+        assert!(!kept_by(r"C:\Program Files\Mozilla Firefox\firefox.exe", spotifast));
+        assert!(!kept_by(r"D:\SteamLibrary\steamapps\common\wallpaper_engine\wallpaper64.exe", r"C:\Program Files (x86)\Steam\steam.exe"));
+        assert!(!kept_by(r"C:\Games\explorer.exe", r"C:\Windows\explorer.exe"));
+        assert!(!kept_by(spotifast, ""));
     }
 }

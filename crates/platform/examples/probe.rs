@@ -137,6 +137,40 @@ fn main() {
                 x.blur(8);
                 println!("{} choices", wallpaper::choices(60).len());
             }
+            // What a moving wallpaper costs: `probe live`, with something moving on the desktop.
+            "live" => {
+                let Some(stage) = live::Stage::find() else {
+                    println!("Windows shows its own picture");
+                    continue;
+                };
+                println!("{stage:?}");
+                let (tx, rx) = std::sync::mpsc::channel();
+                let c = match live::Camera::open(&stage, std::time::Duration::from_millis(40), move || tx.send(()).unwrap_or_default()) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        println!("{e}");
+                        continue;
+                    }
+                };
+                let (from, mut n, mut spent) = (Instant::now(), 0, std::time::Duration::ZERO);
+                while from.elapsed().as_secs() < 3 {
+                    if rx.recv_timeout(std::time::Duration::from_millis(500)).is_err() {
+                        continue;
+                    }
+                    let t = Instant::now();
+                    if let Ok(Some(s)) = c.take() {
+                        for m in util::monitors() {
+                            let p = s.part((m.x, m.y + m.h - 100, m.w, 100));
+                            if n == 0 {
+                                println!("{} fills={} {:?} accent {:?}", m.name, stage.fills((m.x, m.y, m.w, m.h)), p, s.small((m.x, m.y, m.w, m.h), 320, 180).ok().and_then(|p| smooth_core::color::accent(&p.rgba())).map(|c| c.hex()));
+                            }
+                        }
+                        n += 1;
+                    }
+                    spent += t.elapsed();
+                }
+                println!("{n} pictures in 3 s, {:?} each, paced by Windows: {}", spent / n.max(1), c.paced);
+            }
             "web" => println!("{:?}", web::get("https://api.open-meteo.com/v1/forecast?latitude=52&longitude=21&current=temperature_2m").map(|t| t.len())),
             "privacy" => {
                 privacy::watch(show("in use"));

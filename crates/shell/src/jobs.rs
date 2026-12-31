@@ -64,6 +64,8 @@ pub enum Msg {
     Agents(Option<Vec<Agent>>),
     /// A small picture of the desktop, its colour, and blurred ones for glass, by screen.
     Wallpaper(Pixels, Option<Color>, Vec<(isize, Pixels, crate::liquid::Strip)>),
+    /// What a wallpaper that moves looks like now.
+    Scenery(Vec<crate::scenery::View>),
     Wallpapers(Vec<String>),
     ChosenIcon(String, String),
     /// Colour under the pointer while picking; `true` when it was clicked.
@@ -73,6 +75,8 @@ pub enum Msg {
     PinsSynced(Vec<smooth_core::tasks::Shortcut>),
     Lyrics(String, Option<wowisland_wow::lyrics::LyricsResult>),
     Spotify(wowisland_wow::spotify::State),
+    /// Spotify will not have its volume changed, and why.
+    SpotifyDeaf(String),
     Mullvad(serde_json::Value, Option<Vec<serde_json::Value>>),
     LocalSendDevices(Vec<wowisland_wow::localsend::Device>),
     LocalSendStatus(Option<String>),
@@ -562,28 +566,6 @@ fn codex() -> Option<Plan> {
         f.read_to_end(&mut b).ok()?;
         usage::codex(&String::from_utf8_lossy(&b), *at)
     })
-}
-
-/// `screens`: the ones that need a blurred picture, as id, x, y, width, height. `top`: the bar is at the top, and
-/// `reach` of its screen what it may need to see.
-pub fn wallpaper(link: &Link, main: (i32, i32), screens: Vec<(isize, i32, i32, i32, i32)>, top: bool, reach: f32) {
-    let link = link.clone();
-    thread("wallpaper", move || {
-        let small = os::wallpaper::pixels(&os::wallpaper::current(main.0, main.1), 320, 180);
-        let accent = smooth_core::color::accent(&small.rgba());
-        let blurred = screens
-            .into_iter()
-            .map(|(id, x, y, w, h)| {
-                let (picture, (w, h)) = (os::wallpaper::current(x + w / 2, y + h / 2), (w.max(1) as u32, h.max(1) as u32));
-                let mut p = os::wallpaper::pixels(&picture, (w / 8).max(1), (h / 8).max(1));
-                p.blur(9);
-                let tall = ((h as f32 * reach) as u32).clamp(1, h);
-                let from = if top { 0 } else { h - tall };
-                (id, p, crate::liquid::Strip::new(os::wallpaper::band(&picture, w, h, from, tall), from as f32))
-            })
-            .collect();
-        link.send(Msg::Wallpaper(small, accent, blurred));
-    });
 }
 
 /// Let the user choose a picture for an app.

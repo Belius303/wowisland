@@ -1,7 +1,7 @@
 //! One screen: its two windows, the islands and whatever is open above them.
 use crate::clips::Flight;
 use crate::layout;
-use crate::liquid::Strip as Behind;
+use crate::liquid::{Cut, Strip as Behind};
 use crate::slab::Slab;
 use crate::state::*;
 use crate::surface::{px, Cx, Place, Surface};
@@ -14,6 +14,7 @@ use smooth_compose::{Backdrop, Bitmap, Gfx, GlassStyle, Layer, Thumbs};
 use smooth_core::config::{Edge, Island};
 use smooth_core::{rect, Rect};
 use smooth_motion::Motion;
+use smooth_platform::image::Pixels;
 use smooth_platform::taskbar::Strip;
 use smooth_platform::util::Monitor;
 use smooth_platform::wins::Landing;
@@ -289,6 +290,25 @@ impl Overlay {
         }
         self.target = None;
         Ok(())
+    }
+
+    /// How the glass of the bar is cut, if it is worked out from the wallpaper.
+    pub fn cut(&self) -> Option<Cut> {
+        self.slab.as_ref().and_then(|b| b.cut())
+    }
+    /// The wallpaper has moved behind the glass. Only pictures change, nothing is built anew.
+    pub fn scenery(&mut self, strip: &Rc<Behind>, lens: Option<(Cut, Pixels)>, soft: Option<&Bitmap>) -> Result<()> {
+        if self.behind.is_none() {
+            return Ok(());
+        }
+        self.behind = Some(strip.clone());
+        if let (Some(l), Some(b)) = (&self.wall, soft) {
+            l.paint(b.w as f32, b.h as f32, 1.0, |p| p.image(b, p.area(), 0.0, 1.0))?;
+        }
+        match (&mut self.slab, lens) {
+            (Some(b), Some((cut, p))) => b.scenery(cut, p),
+            _ => Ok(()),
+        }
     }
 
     /// Keep maximised windows off the bar.

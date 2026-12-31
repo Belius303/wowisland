@@ -505,7 +505,7 @@ fn chevron(ui: &mut Ui, q: &mut Rect) {
 
 // ------------------------------------------------------------------ music
 
-fn session<'a>(st: &'a State, app: &str) -> Option<&'a smooth_platform::audio::Session> {
+pub fn session<'a>(st: &'a State, app: &str) -> Option<&'a smooth_platform::audio::Session> {
     if let Some(exe) = st.player_exe(app) {
         if let Some(s) = st.sound.sessions.iter().find(|s| s.exe.eq_ignore_ascii_case(exe)) {
             return Some(s);
@@ -723,13 +723,13 @@ fn volume(ui: &mut Ui, r: Rect) {
     let mut r = rect(r.x, r.y, r.w, 30.0);
     let own = st.local_music_active();
     let app = song(st).filter(|_| !own).and_then(|s| session(st, s.app));
-    let (level, muted, slide, mute, label) = match app {
-        Some(s) => (s.volume, s.muted, Slide::App(s.exe.clone()), Some(Act::MuteApp(s.exe.clone(), !s.muted)), st.app_name(&s.exe)),
-        None if own => (st.wow.local_volume as f32 / 100.0, false, Slide::LocalVolume, None, tr("My music").to_string()),
-        None => match spotify(st).filter(|s| s.supports_volume).and_then(|s| s.volume) {
-            Some(v) => (v as f32 / 100.0, false, Slide::SpotifyVolume, None, "Spotify".into()),
-            None => (st.sound.volume, st.sound.muted, Slide::Volume, Some(Act::Mute), tr("Volume").into()),
-        },
+    // Spotify's own volume, the one its slider shows; what Windows makes of an app comes after that, and only if there is no other.
+    let itself = spotify(st).filter(|s| !own && s.supports_volume).and_then(|s| s.volume);
+    let (level, muted, slide, mute, label) = match (itself, app) {
+        _ if own => (st.wow.local_volume as f32 / 100.0, false, Slide::LocalVolume, None, tr("My music").to_string()),
+        (Some(v), s) => (v as f32 / 100.0, s.is_some_and(|s| s.muted), Slide::SpotifyVolume, s.map(|s| Act::MuteApp(s.exe.clone(), !s.muted)), "Spotify".into()),
+        (None, Some(s)) => (s.volume, s.muted, Slide::App(s.exe.clone()), Some(Act::MuteApp(s.exe.clone(), !s.muted)), st.app_name(&s.exe)),
+        (None, None) => (st.sound.volume, st.sound.muted, Slide::Volume, Some(Act::Mute), tr("Volume").into()),
     };
     let i = r.cut_left(30.0).center(28.0, 28.0);
     let gl = if muted { g::MUTE } else { g::VOLUME[0] };
